@@ -1,4 +1,4 @@
-# Seam
+# Suture
 
 **Fine-tune a multimodal Qwen3.8-27B (28B, Apache-2.0) on Modal/GCP free
 credits so it beats frontier models at insurance policy-issuance QC.**
@@ -8,8 +8,8 @@ the issued policy (declarations page + forms schedule) — and a structured
 discrepancy report comes out: every term that changed between what the
 underwriter agreed and what the carrier issued, with severity and citation.
 
-Second of four parallel repos (`plumb`, `seam`, `tally`,
-`attest`) on one shared methodology (`docs/methodology.md`): seeded synthetic
+Second of four parallel repos (`specula`, `suture`, `plumb`,
+`habeas`) on one shared methodology (`docs/methodology.md`): seeded synthetic
 generator + deterministic verifier-as-oracle + RLVR, the recipe that made a
 1.7B LoRA beat a frontier model (ReconForge). Independent repo — operable in
 parallel with the others.
@@ -54,9 +54,9 @@ DECISIONS.md entry with evidence.
 
 ```
 forge/      seeded binder/policy generator + diff verifier-as-oracle +
-            contamination monitor + golden benchmark (pkg seam_forge)
+            contamination monitor + golden benchmark (pkg suture_forge)
 model/      multimodal dataset builder, QLoRA SFT, GRPO RLVR, benchmark eval,
-            frontier head-to-head (pkg seam_model)
+            frontier head-to-head (pkg suture_model)
 cloud/      Modal app + Dockerfile + checkpoint sync + GCP spot scripts
 eval/       deterministic golden harness
 docs/       corpus (ISO/AAIS/ACORD reference), DECISIONS.md, BENCHMARK.md,

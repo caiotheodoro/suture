@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import modal
 
-app = modal.App("seam-train")
-vol = modal.Volume.from_name("seam-checkpoints", create_if_missing=True)
+app = modal.App("suture-train")
+vol = modal.Volume.from_name("suture-checkpoints", create_if_missing=True)
 image = modal.Image.from_dockerfile("Dockerfile")
 GPU_L4 = modal.gpu.L4(count=1)
 

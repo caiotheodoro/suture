@@ -1,4 +1,4 @@
-"""Seam verifier-as-oracle: deterministic diff of binder vs policy.
+"""Suture verifier-as-oracle: deterministic diff of binder vs policy.
 
 Sources for P1: ISO/AAIS form catalog, ACORD field definitions, declarations
 anatomy. The oracle emits the exact discrepancy set between the agreed

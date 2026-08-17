@@ -1,7 +1,7 @@
 [project]
-name = "seam-model"
+name = "suture-model"
 version = "0.1.0"
-description = "Seam: dataset builder, QLoRA SFT, GRPO RLVR, benchmark eval"
+description = "Suture: dataset builder, QLoRA SFT, GRPO RLVR, benchmark eval"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.7",

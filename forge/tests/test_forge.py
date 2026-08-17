@@ -1,11 +1,11 @@
-"""Seam forge tests: oracle, generator gate, scoring, contamination."""
+"""Suture forge tests: oracle, generator gate, scoring, contamination."""
 
 import random
 
-from seam_forge import contamination, generate
-from seam_forge.schema import DiscrepancyType, Verdict, Discrepancy, Severity
-from seam_forge.score import score_predictions, summarize
-from seam_forge.verify import oracle_gate, verify
+from suture_forge import contamination, generate
+from suture_forge.schema import DiscrepancyType, Verdict, Discrepancy, Severity
+from suture_forge.score import score_predictions, summarize
+from suture_forge.verify import oracle_gate, verify
 
 
 def test_pass_pair_fires_nothing():

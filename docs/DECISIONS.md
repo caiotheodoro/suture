@@ -1,4 +1,4 @@
-# Seam — Decision Log
+# Suture — Decision Log
 
 Append entries as decisions are made (format below). Contract defaults from
 CONTRACTS.md are fixed; revise only with measured evidence.

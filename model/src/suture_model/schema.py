@@ -1,4 +1,4 @@
-"""Model-output contract + parser for Seam (camelCase)."""
+"""Model-output contract + parser for Suture (camelCase)."""
 
 from __future__ import annotations
 
