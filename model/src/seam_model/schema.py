@@ -1,4 +1,4 @@
-"""Model-output contract + parser for Policyforge (camelCase)."""
+"""Model-output contract + parser for Seam (camelCase)."""
 
 from __future__ import annotations
 

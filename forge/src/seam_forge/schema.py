@@ -1,4 +1,4 @@
-"""Policyforge canonical model. Mirrors CONTRACTS.md §1–§2.
+"""Seam canonical model. Mirrors CONTRACTS.md §1–§2.
 
 A task is a Binder (what the underwriter agreed) + a Policy (what was issued).
 The oracle diffs them; the generator derives the policy from the binder and

@@ -1,6 +1,6 @@
-# Policyforge — Benchmark & Scoring Contracts (FIXED)
+# Seam — Benchmark & Scoring Contracts (FIXED)
 
-The fixed contracts of the Policyforge benchmark. Changes require a
+The fixed contracts of the Seam benchmark. Changes require a
 DECISIONS.md entry with measured evidence. Generator, verifier, scorer,
 contamination monitor, and eval harness all conform.
 
@@ -56,7 +56,7 @@ matches (HIGH classes must also match severity). Precision = caught / emitted
 
 ## 3. Oracle (verifier-as-oracle)
 
-The oracle `policyforge_forge.verify` compares the structured binder terms vs
+The oracle `seam_forge.verify` compares the structured binder terms vs
 the structured policy terms and emits the exact discrepancy set. The
 generator renders a consistent policy from the binder, then injects N
 discrepancies into the policy fields; every task runs the self-check gate

@@ -1,11 +1,11 @@
-"""Policyforge forge tests: oracle, generator gate, scoring, contamination."""
+"""Seam forge tests: oracle, generator gate, scoring, contamination."""
 
 import random
 
-from policyforge_forge import contamination, generate
-from policyforge_forge.schema import DiscrepancyType, Verdict, Discrepancy, Severity
-from policyforge_forge.score import score_predictions, summarize
-from policyforge_forge.verify import oracle_gate, verify
+from seam_forge import contamination, generate
+from seam_forge.schema import DiscrepancyType, Verdict, Discrepancy, Severity
+from seam_forge.score import score_predictions, summarize
+from seam_forge.verify import oracle_gate, verify
 
 
 def test_pass_pair_fires_nothing():

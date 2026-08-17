@@ -12,4 +12,4 @@ RUN pip install --no-cache-dir \
 
 COPY . .
 
-CMD ["python", "-m", "policyforge_model.train"]
+CMD ["python", "-m", "seam_model.train"]
