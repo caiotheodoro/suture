@@ -57,6 +57,15 @@ DISCREPANCY_WEIGHTS: dict[DiscrepancyType, float] = {
     DiscrepancyType.DEDUCTIBLE_LOWER: 0.3,
 }
 
+# CONTRACTS §2 HIGH classes (caught requires type + severity).
+HIGH_TYPES: frozenset[DiscrepancyType] = frozenset({
+    DiscrepancyType.COVERAGE_MISSING,
+    DiscrepancyType.FORM_MISSING,
+    DiscrepancyType.AI_MISSING,
+    DiscrepancyType.PERIOD_MISMATCH,
+    DiscrepancyType.NAMED_INSURED,
+})
+
 
 class Coverage(BaseModel):
     limit: float
@@ -71,6 +80,8 @@ class Binder(BaseModel):
     coverages: dict[str, Coverage] = Field(default_factory=dict)
     forms: list[str] = Field(default_factory=list)
     premium: float
+    mailing_address: str = ""
+    risk_address: str = ""
 
 
 class Policy(BaseModel):
@@ -81,6 +92,8 @@ class Policy(BaseModel):
     coverages: dict[str, Coverage] = Field(default_factory=dict)
     forms: list[str] = Field(default_factory=list)
     premium: float
+    mailing_address: str = ""
+    risk_address: str = ""
 
 
 class Discrepancy(BaseModel):
@@ -107,3 +120,4 @@ class Task(BaseModel):
     image_policy_sha256: str
     expected: Verdict
     signature: str
+    difficulty: float = 0.5
