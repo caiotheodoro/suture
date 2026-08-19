@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .train_config import (
     IMAGE_MAX_SIDE, SMOKE_IMAGE_MAX_SIDE, SMOKE_MAX_STEPS, SMOKE_MAX_TASKS,
-    lora_config, resolve_model_id, sft_config_kwargs, trainer_kwargs,
+    lora_config, resolve_model_id, resume_kind, sft_config_kwargs, trainer_kwargs,
 )
 
 _log = logging.getLogger(__name__)
@@ -142,7 +142,12 @@ def train(smoke: bool = False, epochs: int = 2,
     )
     model = _load_vl_model(model_id, bnb)
     model.config.use_cache = False
-    model = get_peft_model(model, LoraConfig(**lora_config(smoke=smoke)))
+    kind = resume_kind(resume)
+    if kind == "adapter":
+        model = PeftModel.from_pretrained(model, resume, is_trainable=True)
+        _log.info("continue adapter %s", resume)
+    else:
+        model = get_peft_model(model, LoraConfig(**lora_config(smoke=smoke)))
 
     kwargs = trainer_kwargs(smoke, epochs=epochs)
     kwargs["output_dir"] = out
@@ -159,7 +164,7 @@ def train(smoke: bool = False, epochs: int = 2,
         train_dataset=dataset,
         args=SFTConfig(**sft_config_kwargs(kwargs, accepted)),
     )
-    if resume:
+    if kind == "trainer":
         trainer.train(resume_from_checkpoint=resume)
     else:
         trainer.train()

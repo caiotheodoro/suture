@@ -12,7 +12,7 @@ from suture_forge import generate
 from suture_model.train import make_dataset, parse_args, records_from_tasks, train
 from suture_model.train_config import (
     DEFAULT_BASE_MODEL, FULL_BASE_MODEL, SMOKE_MAX_STEPS,
-    resolve_model_id, sft_config_kwargs, trainer_kwargs,
+    resolve_model_id, resume_kind, sft_config_kwargs, trainer_kwargs,
 )
 
 
@@ -106,3 +106,21 @@ def test_sft_config_kwargs_drops_chat_template():
     assert cfg["loss_type"] == "nll"
     slim = sft_config_kwargs(kw, frozenset({"max_steps", "bf16"}))
     assert slim == {"max_steps": SMOKE_MAX_STEPS, "bf16": True}
+
+
+def test_full_sft_max_length_is_2048():
+    assert trainer_kwargs(smoke=False)["max_length"] == 2048
+    assert trainer_kwargs(smoke=True)["max_length"] == 256
+
+
+def test_resume_kind_adapter_vs_trainer(tmp_path: Path):
+    adapter = tmp_path / "final"
+    adapter.mkdir()
+    (adapter / "adapter_config.json").write_text("{}")
+    assert resume_kind(str(adapter)) == "adapter"
+    ckpt = tmp_path / "checkpoint-10"
+    ckpt.mkdir()
+    (ckpt / "trainer_state.json").write_text("{}")
+    assert resume_kind(str(ckpt)) == "trainer"
+    assert resume_kind("") == "fresh"
+    assert resume_kind(str(tmp_path / "missing")) == "fresh"

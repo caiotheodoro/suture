@@ -10,6 +10,8 @@ Qwen3-VL-8B-Instruct (Apache-2.0). Qwen3.8-27B is FULL_BASE_MODEL only.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 # Working base: 8B VL Instruct. Qwen3.8 has no official dense VL below 27B;
 # 27B stays available as FULL_BASE_MODEL for a later marathon.
 DEFAULT_BASE_MODEL = "Qwen/Qwen3-VL-8B-Instruct"
@@ -29,6 +31,18 @@ def resolve_model_id(explicit: str | None = None) -> str:
     if explicit:
         return explicit
     return os.environ.get("SUTURE_BASE_MODEL", DEFAULT_BASE_MODEL)
+
+
+def resume_kind(path: str) -> str:
+    """adapter = saved LoRA; trainer = HF TrainerState; else fresh."""
+    if not path:
+        return "fresh"
+    p = Path(path)
+    if (p / "trainer_state.json").is_file():
+        return "trainer"
+    if (p / "adapter_config.json").is_file():
+        return "adapter"
+    return "fresh"
 
 # TRL 1.10: thinking flags live on dataset rows, not SFTConfig.
 DATASET_TRAINER_KEYS = frozenset({"chat_template_kwargs"})
@@ -56,7 +70,7 @@ def trainer_kwargs(smoke: bool, epochs: int = 2) -> dict:
         "dataset_kwargs": {"skip_prepare_dataset": True},
         # chunked_nll upcasts lm_head and OOMs PEFT+VLM on L4 24GB (specula).
         "loss_type": "nll",
-        "max_length": 256 if smoke else 1024,
+        "max_length": 256 if smoke else 2048,
         "chat_template_kwargs": {"enable_thinking": False},
     }
 
