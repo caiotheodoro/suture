@@ -142,3 +142,19 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   train_loss 3.677. Started at loss 3.71 / acc 0.52 (adapter loaded).
 - Alternatives rejected: (a) 4096 — no extra tokens to gain; (b) more
   epochs at 2048 — plateaued; (c) GRPO — JSON prior still missing.
+
+
+## 2026-08-19 — P3 — VL collator rows; accuracy still 0.51
+- Decision: Typed two-image messages + `remove_unused_columns=False`. Smoke
+  OK. Fresh 2-epoch SFT saved at `/checkpoints/sft-vl/final`. Do not treat
+  this as schema-lock: token accuracy plateaued at 0.51 again.
+- Rationale: specula's VL chats use `{"type":"image"}` placeholders and keep
+  the image column. We matched that. Token count only rose ~1% vs the broken
+  format, and the loss curve copied the previous run (14.4 → 3.78). The
+  ceiling is not missing placeholders. Mean token accuracy includes prompt
+  and vision tokens, so it may also be the wrong schema-lock metric.
+- Evidence: smoke ap-H32hhpjD6jxxvzkY8AJh2t SMOKE OK exit 0. Full SFT
+  ap-jUM626Iji7P9EqHCG0JYu7 160/160, train_runtime 835s, train_loss 5.307,
+  final acc 0.510.
+- Alternatives rejected: (a) resume the 0.52 adapter — would mix collators;
+  (b) GRPO — JSON prior still unmeasured; (c) more epochs — same plateau.
