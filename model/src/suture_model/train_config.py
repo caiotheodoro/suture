@@ -85,3 +85,86 @@ def lora_config(*, smoke: bool = False) -> dict:
         "target_modules": "all-linear",
         "task_type": "CAUSAL_LM",
     }
+
+
+RLVR_SMOKE_MAX_STEPS = 2
+TINY_PNG_B64 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+def dummy_rlvr_records() -> list[dict]:
+    """Smoke prompts: two images + system/user, no assistant gold."""
+    from .adapter_infer import eval_messages
+    rec = {
+        "prompt": eval_messages(),
+        "images": [TINY_PNG_B64, TINY_PNG_B64],
+        "expected_verdict": '{"verdict":"PASS","discrepancies":[]}',
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    return [{**rec, "task_id": f"smoke-{i}"} for i in range(4)]
+
+
+def rlvr_records_from_bytes(data: bytes) -> list[dict]:
+    """Parse Task JSONL or RLVR prompt JSONL. Empty -> dummy. SFT rejected."""
+    import json
+    from .dataset_builder import _looks_like_sft, build_rlvr_prompt
+
+    lines = [ln for ln in data.decode("utf-8").splitlines() if ln.strip()] if data else []
+    if not lines:
+        return dummy_rlvr_records()
+    records = []
+    for ln in lines:
+        obj = json.loads(ln)
+        if _looks_like_sft(obj):
+            raise ValueError("SFT traces cannot be used as RLVR prompts")
+        if "binder" in obj:
+            from suture_forge.schema import Task
+            rec = build_rlvr_prompt(Task.model_validate(obj))
+        elif "prompt" in obj and "expected_verdict" in obj:
+            expected = obj["expected_verdict"]
+            if not isinstance(expected, str):
+                expected = json.dumps(expected, separators=(",", ":"))
+            rec = {
+                "task_id": obj.get("task_id", ""),
+                "prompt": obj["prompt"],
+                "images": obj.get("images") or [],
+                "expected_verdict": expected,
+            }
+        else:
+            raise ValueError(f"unrecognized RLVR record keys: {sorted(obj)}")
+        rec["chat_template_kwargs"] = {"enable_thinking": False}
+        records.append(rec)
+    return records
+
+
+def grpo_kwargs(smoke: bool, iters: int = 200, group_size: int = 2) -> dict:
+    """Dr. GRPO + DAPO decoupled clip. Batch size must divide by G."""
+    g = 2 if smoke else group_size
+    return {
+        "load_in_4bit": True,
+        "loss_type": "dr_grpo",
+        "epsilon": 0.2,
+        "epsilon_high": 1.0,
+        "num_generations": g,
+        "per_device_train_batch_size": g,
+        "gradient_accumulation_steps": 1 if smoke else 4,
+        "gradient_checkpointing": True,
+        "bf16": True,
+        "max_steps": RLVR_SMOKE_MAX_STEPS if smoke else iters,
+        "max_completion_length": 256 if smoke else 512,
+        "max_prompt_length": 512 if smoke else 1024,
+        "output_dir": "/checkpoints/rlvr",
+        "scale_rewards": False,
+        "remove_unused_columns": False,
+        "mask_truncated_completions": True,
+    }
+
+
+def grpo_trainer_kwargs(kw: dict, accepted: set[str]) -> dict:
+    skip = {"load_in_4bit"}
+    return {k: v for k, v in kw.items() if k not in skip and k in accepted}
+
+
+def rlvr_save_dir(checkpoint_dir: str, name: str = "rlvr-final") -> str:
+    return str(Path(checkpoint_dir) / name)
