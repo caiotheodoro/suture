@@ -173,3 +173,39 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   0.241, precision 0.236, citation_exact_match 0.462.
 - Alternatives rejected: (a) more SFT for 1.0 parse — 0.94 is enough to
   start GRPO; (b) GRPO tonight without recording the val numbers.
+
+
+## 2026-08-19 — P4 — 50-step GRPO did not collapse; recall dropped
+- Decision: Do not keep `/checkpoints/rlvr-50`. Do not continue GRPO from
+  that adapter. Keep `/checkpoints/sft-vl/final` as the SFT prior. Empty
+  PASS/FLAG on a FLAG task now scores like unparseable (-1.0).
+- Rationale: GRPO had signal (`frac_reward_zero_std` mean 0.445, 4/50
+  steps at 1, not stuck). Val parse_rate rose 0.9375 → 0.9625, but
+  severity-weighted recall fell 0.216 → 0.135, HIGH recall 0.241 → 0.103,
+  precision 0.236 → 0.147. First logged completion was
+  `{"verdict":"PASS","discrepancies":[]}`. Under the old scalar, CLEAN
+  PASS scored +1.0 and a FLAG miss scored -0.2 / empty FLAG +0.2, so
+  constant PASS beat listing discrepancies.
+- Evidence: train ap-7ZJwYHG35sVZyPf5FBaB5o exit 0, 50/50, train_runtime
+  990s, reward mean -0.044 last -0.163, reward_std mean 0.523 last 0.616,
+  clipped_ratio always 0, mean_length 43. Eval ap-jGpEfd61MnJpMArgsdeJM5
+  exit 0, n=80, parse_rate 0.9625, severity_weighted_recall 0.135,
+  high_recall 0.103, precision 0.147, citation_exact_match 0.3,
+  false_positives_per_task 0.725.
+- Alternatives rejected: (a) 200 more steps from rlvr-50 — would deepen
+  the PASS[] policy; (b) G=8 on L4 — still the same reward; (c) P6 on
+  rlvr-50 — content is worse than SFT.
+
+
+## 2026-08-19 — P4 — zero-recall FLAG is unparseable-bad
+- Decision: If a FLAG task has `caught == 0`, reward is -1.0 minus the
+  FP penalty. Retry 50-step GRPO from `/checkpoints/sft-vl/final` as
+  `rlvr-50b`.
+- Rationale: the ±0.2 verdict term made empty FLAG a local maximum and
+  empty PASS cheap. SFT already lists some types (0.22 recall); GRPO
+  should prefer those completions over PASS[].
+- Evidence: `tests/test_rlvr_reward.py` empty PASS/FLAG on FLAG == -1.0;
+  `cd model && uv run pytest -q` 59 passed.
+- Alternatives rejected: (a) drop the FP penalty — would invite random
+  types; (b) keep training rlvr-50 with a new reward — adapter already
+  collapsed toward PASS[].

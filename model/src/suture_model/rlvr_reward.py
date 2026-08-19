@@ -45,6 +45,9 @@ def rlvr_reward(raw_completion: str, expected: Verdict) -> float:
     verdict_ok = predicted is not None and predicted.verdict == expected.verdict
     if r["total"] == 0.0:
         return (1.0 if verdict_ok else -1.0) - _FP_PENALTY * r["fp"]
+    if r["caught"] == 0.0:
+        # Empty PASS/FLAG on a FLAG task scored -0.2/+0.2; constant PASS won.
+        return _UNPARSEABLE - _FP_PENALTY * r["fp"]
     recall = r["caught"] / r["total"]
     bonus = _VERDICT_BONUS if verdict_ok else -_VERDICT_BONUS
     return recall - _FP_PENALTY * r["fp"] + bonus

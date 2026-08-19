@@ -40,3 +40,30 @@ def test_oracle_reward_func_accepts_conversational_completions():
     rewards = oracle_reward_func(completions, [t.expected.model_dump_json()])
     assert len(rewards) == 1
     assert rewards[0] > -1.0
+
+
+
+_EMPTY_PASS = '{"verdict":"PASS","discrepancies":[]}'
+_EMPTY_FLAG = '{"verdict":"FLAG","discrepancies":[]}'
+
+
+def test_empty_pass_on_flag_task_is_minus_one():
+    t = task(random.Random(24), seed=24, n_discrepancies=1)
+    assert t.expected.discrepancies
+    assert rlvr_reward(_EMPTY_PASS, t.expected) == -1.0
+
+
+def test_empty_flag_on_flag_task_is_minus_one():
+    t = task(random.Random(25), seed=25, n_discrepancies=1)
+    assert rlvr_reward(_EMPTY_FLAG, t.expected) == -1.0
+
+
+def test_empty_pass_on_flag_loses_to_gold():
+    t = task(random.Random(26), seed=26, n_discrepancies=1)
+    assert rlvr_reward(_gold(t), t.expected) > rlvr_reward(_EMPTY_PASS, t.expected)
+
+
+def test_clean_pass_stays_positive():
+    t = task(random.Random(27), seed=27, n_discrepancies=0)
+    assert not t.expected.discrepancies
+    assert rlvr_reward(_EMPTY_PASS, t.expected) > 0

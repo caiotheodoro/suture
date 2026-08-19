@@ -40,26 +40,21 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
   `modal run cloud/modal_train.py --smoke` on L4 printed SMOKE OK
   (ap-ZgCz93ofVUzR7QxKLtC0BG, 4/4 steps, train_loss 18.61, exit 0).
   27B remains `FULL_BASE_MODEL` / `--model`.
+- **P3 SFT / schema**: `/checkpoints/sft-vl/final` is the SFT prior. Val
+  n=80 parse_rate 0.9375, severity-weighted recall 0.216 (ap-DL3Cgan9qPOUwFfVdAictx).
+- **P4 GRPO smoke**: RLVR SMOKE OK ap-osUl0ghuleX0tqKPXfJF5X, frac_reward_zero_std=0.
+- **P4 GRPO-50**: `/checkpoints/rlvr-50` is a miss. Train did not collapse
+  (ap-7ZJwYHG35sVZyPf5FBaB5o) but val recall fell to 0.135 — first sample
+  was `{"verdict":"PASS","discrepancies":[]}`. Do not evaluate P6 on it.
+  Zero-recall FLAG now scores -1.0. `cd model && uv run pytest -q` 59 green.
 
 ## Next actions
 
-- **P3 SFT**: `--epochs 2` on 320 train rows finished (ap-UEbmj1PaZuv0jJ0tQRDKEU,
-  160/160, loss 15.5→3.75, token acc 0.51). Adapter `/checkpoints/sft/final`.
-  Not schema-locked.
-
-## Next actions
-
-- **P3 schema-lock**: val parse-rate **0.9375** on `/checkpoints/sft-vl/final`
-  (ap-DL3Cgan9qPOUwFfVdAictx, n=80). Recall 0.22 / precision 0.24 — JSON
-  parses, content does not.
-
-## Next actions
-
-1. **P4 GRPO** on L4 against the forge oracle, thinking off. Kill runs where
-   `frac_reward_zero_std` sticks at 1.
-2. **P4**: GRPO on L4 with `enable_thinking=False` and enough completion
-   tokens. Abandon runs where `frac_reward_zero_std` sticks at 1.
-3. Head-to-head on seed 777 after a non-collapsed RLVR checkpoint.
+1. **P4 retry**: 50-step GRPO from `/checkpoints/sft-vl/final` as `rlvr-50b`
+   with the zero-recall floor. Kill if `frac_reward_zero_std` sticks at 1.
+   Compare val recall to 0.216; keep SFT if it does not beat it.
+2. **P6** seed-777 head-to-head only after an RLVR adapter that beats SFT
+   recall, or after recording that GRPO did not.
 
 ## Bootstrap (fresh agent)
 
