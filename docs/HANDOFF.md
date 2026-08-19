@@ -43,8 +43,14 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
 
 ## Next actions
 
-1. **P3 schema-lock SFT**: `modal run cloud/modal_train.py --epochs 2
-   --data forge/data/train.jsonl` on L4. Do not mix RLVR into SFT.
+- **P3 SFT**: `--epochs 2` on 320 train rows finished (ap-UEbmj1PaZuv0jJ0tQRDKEU,
+  160/160, loss 15.5→3.75, token acc 0.51). Adapter `/checkpoints/sft/final`.
+  Not schema-locked.
+
+## Next actions
+
+1. **P3 schema-lock**: raise `max_length` (vision tokens eat the 1024 budget)
+   and/or more epochs until parseable CONTRACTS JSON. Then stop SFT.
 2. **P4**: GRPO on L4 with `enable_thinking=False` and enough completion
    tokens. Abandon runs where `frac_reward_zero_std` sticks at 1.
 3. Head-to-head on seed 777 after a non-collapsed RLVR checkpoint.

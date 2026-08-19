@@ -111,3 +111,19 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   specula already showed 27B RLVR recall 0.000, so copying the size does not
   copy a win; (b) 4B as default — keep it as a fallback, 8B is the quality floor
   for declarations; (c) text-only 7B — task is two images.
+
+
+## 2026-08-19 — P3 — 8B QLoRA SFT on Modal L4 (not yet schema-locked)
+- Decision: Run `--epochs 2` SFT on the 320-row train set with the 8B Instruct
+  VL default. Adapter saved at `/checkpoints/sft/final`. Do not start GRPO
+  yet: token accuracy plateaued at ~0.51.
+- Rationale: smoke proved the stack; 160 steps on L4 is inside the $30 credit.
+  Specula's VL SFT reached loss ~2.4; we stopped at 3.75 / 0.51, so the
+  schema is not locked. Likely ceiling: `max_length=1024` plus two 384px
+  thumbs leaving little room for the JSON target.
+- Evidence: `modal run cloud/modal_train.py --epochs 2 --data forge/data/train.jsonl`
+  exit 0, ap-UEbmj1PaZuv0jJ0tQRDKEU, 160/160 steps, train_runtime 981s,
+  train_loss 5.449. Logged loss 15.52 → 3.746; token accuracy 0.327 → 0.515.
+- Alternatives rejected: (a) jump to GRPO on a 51% token-acc adapter —
+  specula's collapsed RLVR started from a weak JSON prior; (b) more epochs
+  without checking truncation — would burn credit on a length ceiling.
