@@ -71,3 +71,18 @@ def test_trainer_kwargs_smoke_caps_steps():
     assert smoke["max_steps"] == SMOKE_MAX_STEPS
     full = trainer_kwargs(smoke=False)
     assert full["max_steps"] == -1
+
+
+def test_l4_trainer_kwargs_disable_thinking_and_nll():
+    kw = trainer_kwargs(smoke=True)
+    assert kw["chat_template_kwargs"]["enable_thinking"] is False
+    assert kw["loss_type"] == "nll"
+    assert kw["max_length"] == 256
+
+
+def test_make_dataset_thumbnails_for_l4(task_file: Path):
+    recs = records_from_tasks(task_file, max_tasks=1)
+    rows = make_dataset(recs, image_max_side=64)
+    assert len(rows[0]["images"]) == 2
+    for img in rows[0]["images"]:
+        assert max(img.size) <= 64
