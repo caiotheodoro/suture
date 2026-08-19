@@ -2,12 +2,19 @@
 
 `--smoke` caps steps so a tiny run validates the stack on a GPU. Heavy ML
 deps live in the `ml` extra and are imported only inside train().
+
+L4 24GB is the Modal primary GPU. Always 4-bit QLoRA — bf16 27B VL will OOM.
+Two document images are thumbnailed (see IMAGE_MAX_SIDE). Thinking is off so
+JSON verdicts are not drowned by Qwen3 thinking tokens.
 """
 
 from __future__ import annotations
 
 SMOKE_MAX_STEPS = 4
 SMOKE_MAX_TASKS = 4
+# Two PNGs on an L4: tighter than specula's single-image 384px thumb.
+IMAGE_MAX_SIDE = 384
+SMOKE_IMAGE_MAX_SIDE = 256
 
 
 def trainer_kwargs(smoke: bool, epochs: int = 2) -> dict:
@@ -22,13 +29,17 @@ def trainer_kwargs(smoke: bool, epochs: int = 2) -> dict:
         "logging_steps": 1 if smoke else 10,
         "report_to": "none",
         "dataset_kwargs": {"skip_prepare_dataset": True},
+        # chunked_nll upcasts lm_head and OOMs PEFT+VLM on L4 24GB (specula).
+        "loss_type": "nll",
+        "max_length": 256 if smoke else 1024,
+        "chat_template_kwargs": {"enable_thinking": False},
     }
 
 
-def lora_config() -> dict:
+def lora_config(*, smoke: bool = False) -> dict:
     return {
-        "r": 32,
-        "lora_alpha": 64,
+        "r": 8 if smoke else 32,
+        "lora_alpha": 16 if smoke else 64,
         "lora_dropout": 0.05,
         "target_modules": "all-linear",
         "task_type": "CAUSAL_LM",

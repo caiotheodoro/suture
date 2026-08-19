@@ -19,7 +19,10 @@ import os
 from io import BytesIO
 from pathlib import Path
 
-from .train_config import SMOKE_MAX_STEPS, SMOKE_MAX_TASKS, lora_config, trainer_kwargs
+from .train_config import (
+    IMAGE_MAX_SIDE, SMOKE_IMAGE_MAX_SIDE, SMOKE_MAX_STEPS, SMOKE_MAX_TASKS,
+    lora_config, trainer_kwargs,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -53,10 +56,18 @@ def _pil_image(image_bytes: bytes):
     return Image.open(BytesIO(image_bytes)).convert("RGB")
 
 
-def make_dataset(records: list[dict]) -> list[dict]:
+def _thumb(image, max_side: int | None):
+    if max_side and max(image.size) > max_side:
+        image = image.copy()
+        image.thumbnail((max_side, max_side))
+    return image
+
+
+def make_dataset(records: list[dict], image_max_side: int | None = None) -> list[dict]:
     """Build TRL-style vision-language rows with binder + policy images.
 
     Empty input raises so a misconfigured run fails loudly.
+    `image_max_side` downscales both pages so two images fit L4 24GB.
     """
     if not records:
         raise ValueError("no training records (data file missing or all "
@@ -65,8 +76,8 @@ def make_dataset(records: list[dict]) -> list[dict]:
     for rec in records:
         rows.append({
             "images": [
-                _pil_image(rec["image_binder_bytes"]),
-                _pil_image(rec["image_policy_bytes"]),
+                _thumb(_pil_image(rec["image_binder_bytes"]), image_max_side),
+                _thumb(_pil_image(rec["image_policy_bytes"]), image_max_side),
             ],
             "messages": [
                 {"role": "user", "content": rec["prompt"]},
@@ -89,7 +100,8 @@ def train(smoke: bool = False, epochs: int = 2,
     if not records:
         raise ValueError("no training records (data file missing or all "
                          "sha256 checks failed)")
-    rows = make_dataset(records)
+    side = SMOKE_IMAGE_MAX_SIDE if smoke else IMAGE_MAX_SIDE
+    rows = make_dataset(records, image_max_side=side)
     _log.info("built %d records from %s", len(records), data)
 
     from datasets import Dataset
@@ -112,7 +124,7 @@ def train(smoke: bool = False, epochs: int = 2,
         model_id, device_map="auto", torch_dtype="bfloat16",
         quantization_config=bnb, trust_remote_code=True)
     model.config.use_cache = False
-    model = get_peft_model(model, LoraConfig(**lora_config()))
+    model = get_peft_model(model, LoraConfig(**lora_config(smoke=smoke)))
 
     kwargs = trainer_kwargs(smoke, epochs=epochs)
     kwargs["output_dir"] = out
