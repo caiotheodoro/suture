@@ -49,8 +49,9 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
 
 ## Next actions
 
-1. **P3 schema-lock**: raise `max_length` (vision tokens eat the 1024 budget)
-   and/or more epochs until parseable CONTRACTS JSON. Then stop SFT.
+1. **P3 schema-lock**: 2048 continue did not move acc (still ~0.52; same
+   token count as 1024). Next is the VL collator / `skip_prepare_dataset`,
+   not more length or epochs.
 2. **P4**: GRPO on L4 with `enable_thinking=False` and enough completion
    tokens. Abandon runs where `frac_reward_zero_std` sticks at 1.
 3. Head-to-head on seed 777 after a non-collapsed RLVR checkpoint.

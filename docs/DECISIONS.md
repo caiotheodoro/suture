@@ -127,3 +127,18 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) jump to GRPO on a 51% token-acc adapter —
   specula's collapsed RLVR started from a weak JSON prior; (b) more epochs
   without checking truncation — would burn credit on a length ceiling.
+
+
+## 2026-08-19 — P3 — max_length 2048 did not unlock the schema
+- Decision: Continue the 8B adapter for 2 epochs at `max_length=2048`,
+  save to `/checkpoints/sft-2048/final`. Do not spend more epochs on this
+  collator. Truncation is ruled out.
+- Rationale: token counts matched the 1024 run exactly (3.006e5 at epoch 2),
+  so sequences already fit in 1024. Loss stayed 3.63–3.73 and token
+  accuracy 0.52. The ceiling is the training signal (`skip_prepare_dataset`
+  + two-image rows), not context length.
+- Evidence: `modal run ... --resume /checkpoints/sft/final --out /checkpoints/sft-2048`
+  exit 0, ap-drmMhwzclUZ0lLGd3AAA6S, 160/160, train_runtime 848s,
+  train_loss 3.677. Started at loss 3.71 / acc 0.52 (adapter loaded).
+- Alternatives rejected: (a) 4096 — no extra tokens to gain; (b) more
+  epochs at 2048 — plateaued; (c) GRPO — JSON prior still missing.
