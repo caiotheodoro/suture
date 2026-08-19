@@ -68,9 +68,11 @@ def trainer_kwargs(smoke: bool, epochs: int = 2) -> dict:
         "logging_steps": 1 if smoke else 10,
         "report_to": "none",
         "dataset_kwargs": {"skip_prepare_dataset": True},
+        # Keep `images` for the VL collator; HF Trainer drops unused columns.
+        "remove_unused_columns": False,
         # chunked_nll upcasts lm_head and OOMs PEFT+VLM on L4 24GB (specula).
         "loss_type": "nll",
-        "max_length": 256 if smoke else 2048,
+        "max_length": 1024 if smoke else 2048,
         "chat_template_kwargs": {"enable_thinking": False},
     }
 

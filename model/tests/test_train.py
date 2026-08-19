@@ -80,7 +80,7 @@ def test_l4_trainer_kwargs_disable_thinking_and_nll():
     kw = trainer_kwargs(smoke=True)
     assert kw["chat_template_kwargs"]["enable_thinking"] is False
     assert kw["loss_type"] == "nll"
-    assert kw["max_length"] == 256
+    assert kw["max_length"] == 1024
 
 
 def test_make_dataset_thumbnails_for_l4(task_file: Path):
@@ -110,7 +110,7 @@ def test_sft_config_kwargs_drops_chat_template():
 
 def test_full_sft_max_length_is_2048():
     assert trainer_kwargs(smoke=False)["max_length"] == 2048
-    assert trainer_kwargs(smoke=True)["max_length"] == 256
+    assert trainer_kwargs(smoke=True)["max_length"] == 1024
 
 
 def test_resume_kind_adapter_vs_trainer(tmp_path: Path):
@@ -124,3 +124,23 @@ def test_resume_kind_adapter_vs_trainer(tmp_path: Path):
     assert resume_kind(str(ckpt)) == "trainer"
     assert resume_kind("") == "fresh"
     assert resume_kind(str(tmp_path / "missing")) == "fresh"
+
+
+def test_make_dataset_vl_rows_have_two_image_placeholders(task_file: Path):
+    recs = records_from_tasks(task_file, max_tasks=1)
+    rows = make_dataset(recs, image_max_side=64)
+    user = next(m for m in rows[0]["messages"] if m["role"] == "user")
+    assistant = next(m for m in rows[0]["messages"] if m["role"] == "assistant")
+    system = next(m for m in rows[0]["messages"] if m["role"] == "system")
+    assert isinstance(user["content"], list)
+    assert sum(1 for p in user["content"] if p.get("type") == "image") == 2
+    assert any(p.get("type") == "text" for p in user["content"])
+    assert assistant["content"][0]["type"] == "text"
+    assert "verdict" in assistant["content"][0]["text"]
+    assert system["content"][0]["type"] == "text"
+
+
+def test_trainer_kwargs_keep_image_columns():
+    kw = trainer_kwargs(smoke=False)
+    assert kw["remove_unused_columns"] is False
+    assert trainer_kwargs(smoke=True)["remove_unused_columns"] is False

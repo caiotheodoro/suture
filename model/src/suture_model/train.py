@@ -46,7 +46,8 @@ def records_from_tasks(tasks_file: Path, max_tasks: int | None = None,
         records.append({
             "image_binder_bytes": base64.b64decode(rec["image_binder_b64"]),
             "image_policy_bytes": base64.b64decode(rec["image_policy_b64"]),
-            "prompt": rec["system"] + "\n\n" + rec["user_text"],
+            "system": rec["system"],
+            "user_text": rec["user_text"],
             "response": rec["assistant_json"],
         })
     return records
@@ -81,8 +82,17 @@ def make_dataset(records: list[dict], image_max_side: int | None = None) -> list
                 _thumb(_pil_image(rec["image_policy_bytes"]), image_max_side),
             ],
             "messages": [
-                {"role": "user", "content": rec["prompt"]},
-                {"role": "assistant", "content": rec["response"]},
+                {"role": "system", "content": [
+                    {"type": "text", "text": rec["system"]},
+                ]},
+                {"role": "user", "content": [
+                    {"type": "image"},
+                    {"type": "image"},
+                    {"type": "text", "text": rec["user_text"]},
+                ]},
+                {"role": "assistant", "content": [
+                    {"type": "text", "text": rec["response"]},
+                ]},
             ],
             "chat_template_kwargs": {"enable_thinking": False},
         })
