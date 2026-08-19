@@ -48,12 +48,15 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
   val recall 0.069, parse_rate 0.9875 (ap-ZGD41QvidqfeYVrDT1mRK1). Keep
   `/checkpoints/sft-vl/final`. `cd model && uv run pytest -q` 59 green.
 
+- **P6 val (n=80)**: 8B base recall 0.038 / parse 0.9875
+  (ap-Kh7kMPmNYGZ0GP9Nyvm6FI). SFT recall 0.216 / parse 0.9375. SFT is
+  the content win; base already knew the JSON envelope.
+
 ## Next actions
 
-1. **Stop L4 G=2 GRPO.** SFT is the adapter. G=8 needs a bigger GPU later.
-2. **P6**: val base 8B vs SFT (missing adapter path loads base), then
-   seed-777 vs SFT when credits allow. Frontier later. Do not score RLVR
-   adapters as the suture model.
+1. **P6 seed-777** on `/checkpoints/sft-vl/final` (~2h L4). Then frontier
+   if API keys exist. Do not score rlvr-50 / rlvr-50b as the model.
+2. **GRPO later** only with G≥8 on a bigger GPU. L4 G=2 is closed.
 
 ## Bootstrap (fresh agent)
 

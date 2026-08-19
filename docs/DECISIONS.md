@@ -228,3 +228,18 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   citation_exact_match 0.25, false_positives_per_task 0.238.
 - Alternatives rejected: (a) 200 more G=2 steps — same short-JSON attractor;
   (b) G=8 on L4 — likely OOM; (c) P6 on rlvr-50b — worse than SFT.
+
+
+## 2026-08-19 — P6 — SFT beats 8B base on val; GRPO does not
+- Decision: Report the suture model as `/checkpoints/sft-vl/final` against
+  the 8B base. Do not wait for RLVR. Seed-777 and frontier are still open.
+- Rationale: base already emits JSON (parse_rate 0.9875) but almost never
+  the right types (recall 0.038, citation 0). SFT drops parse slightly
+  (0.9375) and raises recall to 0.216 / HIGH 0.241 / citation 0.462.
+  Both GRPO adapters parse better and recall worse than SFT.
+- Evidence: base val `--adapter /checkpoints/missing-base`
+  ap-Kh7kMPmNYGZ0GP9Nyvm6FI exit 0, n=80, parse_rate 0.9875,
+  severity_weighted_recall 0.038, high_recall 0.034, precision 0.095,
+  citation_exact_match 0.0. SFT ap-DL3Cgan9qPOUwFfVdAictx recall 0.216.
+- Alternatives rejected: (a) treat GRPO parse_rate 0.99 as the win —
+  content got worse; (b) seed-777 tonight — ~2h L4, same adapter.
