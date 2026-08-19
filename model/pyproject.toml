@@ -3,24 +3,36 @@ name = "suture-model"
 version = "0.1.0"
 description = "Suture: dataset builder, QLoRA SFT, GRPO RLVR, benchmark eval"
 requires-python = ">=3.11"
+# Light runtime deps only. The heavy ML stack (torch/transformers/peft/trl)
+# lives in the `ml` extra and is installed by cloud/, so local
+# `uv sync --extra dev` stays CPU-light. Forge is on pythonpath, not a dep.
 dependencies = [
     "pydantic>=2.7",
+    "pillow>=11.0",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+ml = [
     "torch>=2.3",
     "transformers>=4.55",
     "peft>=0.13",
     "trl>=0.16",
     "accelerate>=1.0",
     "datasets>=3.0",
-    "pillow>=11.0",
     "huggingface_hub>=0.26",
 ]
+dev = ["pytest>=8.0"]
 
-[project.optional-dependencies]
-dev = ["pytest>=8.0", "unsloth>=2025.11"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# src/suture_model auto-discovered by hatchling
 
 [tool.uv]
-package = false
+package = true
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "../forge/src"]
 testpaths = ["tests"]
