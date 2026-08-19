@@ -10,7 +10,10 @@ import pytest
 
 from suture_forge import generate
 from suture_model.train import make_dataset, parse_args, records_from_tasks, train
-from suture_model.train_config import SMOKE_MAX_STEPS, trainer_kwargs
+from suture_model.train_config import (
+    DEFAULT_BASE_MODEL, FULL_BASE_MODEL, SMOKE_MAX_STEPS,
+    resolve_model_id, sft_config_kwargs, trainer_kwargs,
+)
 
 
 @pytest.fixture
@@ -86,3 +89,20 @@ def test_make_dataset_thumbnails_for_l4(task_file: Path):
     assert len(rows[0]["images"]) == 2
     for img in rows[0]["images"]:
         assert max(img.size) <= 64
+    assert rows[0]["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_default_backbone_is_8b_instruct():
+    assert DEFAULT_BASE_MODEL == "Qwen/Qwen3-VL-8B-Instruct"
+    assert "27B" in FULL_BASE_MODEL
+    assert resolve_model_id() == DEFAULT_BASE_MODEL
+    assert resolve_model_id("Qwen/Qwen3.8-27B") == "Qwen/Qwen3.8-27B"
+
+
+def test_sft_config_kwargs_drops_chat_template():
+    kw = trainer_kwargs(smoke=True)
+    cfg = sft_config_kwargs(kw)
+    assert "chat_template_kwargs" not in cfg
+    assert cfg["loss_type"] == "nll"
+    slim = sft_config_kwargs(kw, frozenset({"max_steps", "bf16"}))
+    assert slim == {"max_steps": SMOKE_MAX_STEPS, "bf16": True}

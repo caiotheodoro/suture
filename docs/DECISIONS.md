@@ -94,3 +94,20 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) bf16 smoke "to test the real model" — OOM;
   (b) A100-only — burns GCP quota the L4 credit already covers for smoke;
   (c) empty `train_dataset=[]` placeholder — the P0 bug this replaces.
+
+
+## 2026-08-19 — P3 — working backbone is Qwen3-VL-8B-Instruct
+- Decision: Default SFT/smoke model is `Qwen/Qwen3-VL-8B-Instruct` (Apache-2.0,
+  native VL, Instruct so thinking is off). `Qwen/Qwen3.8-27B` remains
+  `FULL_BASE_MODEL` / `--model` for a later marathon. Qwen3.8 has no official
+  dense VL smaller than 27B.
+- Rationale: 27B QLoRA on L4 is credit-expensive (download + step time) for
+  a 320-row closed-world JSON task. ReconForge already beat a frontier model
+  with a 1.7B LoRA against a verifier oracle; 8B VL is the thin VL that still
+  reads two pages. 4B exists (`Qwen/Qwen3-VL-4B-Instruct`) if 8B is still slow.
+- Evidence: HF model cards (8B Instruct Apache-2.0; Qwen3.8 collection is 27B
+  dense + 2.4T MoE, no 8B 3.8 checkpoint).
+- Alternatives rejected: (a) stay on 27B for "shared stack with specula" —
+  specula already showed 27B RLVR recall 0.000, so copying the size does not
+  copy a win; (b) 4B as default — keep it as a fallback, 8B is the quality floor
+  for declarations; (c) text-only 7B — task is two images.

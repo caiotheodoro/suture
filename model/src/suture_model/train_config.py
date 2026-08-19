@@ -4,17 +4,42 @@
 deps live in the `ml` extra and are imported only inside train().
 
 L4 24GB is the Modal primary GPU. Always 4-bit QLoRA — bf16 27B VL will OOM.
-Two document images are thumbnailed (see IMAGE_MAX_SIDE). Thinking is off so
-JSON verdicts are not drowned by Qwen3 thinking tokens.
+Two document images are thumbnailed (see IMAGE_MAX_SIDE). Default backbone is
+Qwen3-VL-8B-Instruct (Apache-2.0). Qwen3.8-27B is FULL_BASE_MODEL only.
 """
 
 from __future__ import annotations
+
+# Working base: 8B VL Instruct. Qwen3.8 has no official dense VL below 27B;
+# 27B stays available as FULL_BASE_MODEL for a later marathon.
+DEFAULT_BASE_MODEL = "Qwen/Qwen3-VL-8B-Instruct"
+FULL_BASE_MODEL = "Qwen/Qwen3.8-27B"
 
 SMOKE_MAX_STEPS = 4
 SMOKE_MAX_TASKS = 4
 # Two PNGs on an L4: tighter than specula's single-image 384px thumb.
 IMAGE_MAX_SIDE = 384
 SMOKE_IMAGE_MAX_SIDE = 256
+
+
+
+def resolve_model_id(explicit: str | None = None) -> str:
+    """Env SUTURE_BASE_MODEL overrides; else the 8B Instruct VL default."""
+    import os
+    if explicit:
+        return explicit
+    return os.environ.get("SUTURE_BASE_MODEL", DEFAULT_BASE_MODEL)
+
+# TRL 1.10: thinking flags live on dataset rows, not SFTConfig.
+DATASET_TRAINER_KEYS = frozenset({"chat_template_kwargs"})
+
+
+def sft_config_kwargs(kwargs: dict, accepted: frozenset[str] | None = None) -> dict:
+    """Keys SFTConfig will accept. chat_template_kwargs is a dataset column."""
+    out = {k: v for k, v in kwargs.items() if k not in DATASET_TRAINER_KEYS}
+    if accepted is not None:
+        out = {k: v for k, v in out.items() if k in accepted}
+    return out
 
 
 def trainer_kwargs(smoke: bool, epochs: int = 2) -> dict:

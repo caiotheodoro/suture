@@ -1,9 +1,7 @@
-"""Modal training app (primary cloud). QLoRA SFT on Qwen/Qwen3.8-27B.
+"""Modal training app (primary cloud). QLoRA SFT on Qwen3-VL-8B-Instruct.
 
-Always 4-bit QLoRA on an L4 24GB. The 28B VL model does not fit in bf16
-on this GPU — even `--smoke` stays quantized. Two binder/policy images are
-thumbnailed inside suture_model.train. Delegates to that module so Modal
-and `python -m suture_model.train` cannot silently diverge.
+Always 4-bit QLoRA on an L4 24GB. Working backbone is the 8B Instruct VL
+(Apache-2.0); Qwen3.8-27B is opt-in via --model / SUTURE_BASE_MODEL.
 
 Run:
   modal run cloud/modal_train.py --smoke
@@ -50,8 +48,9 @@ def _synthetic_tasks(n: int = 4) -> list[dict]:
     timeout=60 * 60 * 6,
 )
 def train(data: bytes, smoke: bool = False, epochs: int = 2,
-          resume: str = "", out: str = "/checkpoints/sft") -> str:
-    """QLoRA SFT. load_in_4bit is always True. L4 24GB cannot hold bf16 27B VL."""
+          resume: str = "", out: str = "/checkpoints/sft",
+          model: str = "") -> str:
+    """QLoRA SFT. load_in_4bit always. Default backbone is 8B Instruct VL."""
     import tempfile
     from suture_model.train import train as sft
 
@@ -72,6 +71,7 @@ def train(data: bytes, smoke: bool = False, epochs: int = 2,
             smoke=smoke, epochs=epochs, data=str(tmp),
             out=out, resume=resume,
             max_tasks=(4 if smoke else None),
+            model=model,
         )
     finally:
         tmp.unlink(missing_ok=True)
@@ -83,11 +83,13 @@ def train(data: bytes, smoke: bool = False, epochs: int = 2,
 @app.local_entrypoint()
 def main(smoke: bool = False, epochs: int = 2,
          data: str = "forge/data/train.jsonl", resume: str = "",
-         out: str = "/checkpoints/sft") -> None:
+         out: str = "/checkpoints/sft",
+         model: str = "") -> None:
     path = Path(data)
     blob = path.read_bytes() if path.exists() else b""
     if not blob:
         print(f"WARN: {data} missing (jsonl is gitignored) — "
               "Modal will synthesize a few tasks")
-    print(f"launching L4 train(smoke={smoke}, epochs={epochs}, data={data})")
-    print(train.remote(blob, smoke=smoke, epochs=epochs, resume=resume, out=out))
+    print(f"launching L4 train(smoke={smoke}, epochs={epochs}, data={data}, model={model or 'default-8B'})")
+    print(train.remote(blob, smoke=smoke, epochs=epochs, resume=resume, out=out,
+                       model=model))

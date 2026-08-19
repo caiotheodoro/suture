@@ -138,3 +138,11 @@ def test_build_record_matches_sha_at_high_difficulty():
     binder = base64.b64decode(rec["image_binder_b64"])
     assert hashlib.sha256(binder).hexdigest() == t.image_binder_sha256
 
+
+
+def test_build_record_require_sha_false_keeps_mismatch():
+    t = task(random.Random(7), seed=7, n_discrepancies=1)
+    bad = t.model_copy(update={"image_binder_sha256": "0" * 64})
+    rec = build_record(bad, require_sha=False)
+    assert rec is not None
+    assert rec["task_id"] == t.task_id

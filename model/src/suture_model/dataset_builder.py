@@ -61,23 +61,26 @@ def convert_verdict(verdict) -> dict:
     ).model_dump()
 
 
-def build_record(task) -> dict | None:
+def build_record(task, *, require_sha: bool = True) -> dict | None:
     """Re-render binder+policy, verify sha256, return an SFT chat record.
 
-    None if either re-rendered PNG does not hash to Task.image_*_sha256
-    (mismatch is logged and the task skipped, not fatal).
+    JSONL hashes are a same-machine fingerprint (Mac vs Linux Pillow raster
+    of load_default / rotate differ). require_sha=True (dataset CLI, tests)
+    skips mismatches. require_sha=False (Modal train) keeps the on-box
+    re-render so gold labels still pair with images of the same fields.
     """
     img_b, img_p = render_pair(task)
     sha_b = hashlib.sha256(img_b).hexdigest()
     sha_p = hashlib.sha256(img_p).hexdigest()
-    if sha_b != task.image_binder_sha256:
-        _log.warning("binder sha256 mismatch for %s: got %s want %s",
-                     task.task_id, sha_b, task.image_binder_sha256)
-        return None
-    if sha_p != task.image_policy_sha256:
-        _log.warning("policy sha256 mismatch for %s: got %s want %s",
-                     task.task_id, sha_p, task.image_policy_sha256)
-        return None
+    mismatch = sha_b != task.image_binder_sha256 or sha_p != task.image_policy_sha256
+    if mismatch:
+        which = "binder" if sha_b != task.image_binder_sha256 else "policy"
+        got = sha_b if which == "binder" else sha_p
+        want = task.image_binder_sha256 if which == "binder" else task.image_policy_sha256
+        _log.warning("%s sha256 mismatch for %s: got %s want %s",
+                     which, task.task_id, got, want)
+        if require_sha:
+            return None
     gold = json.dumps(convert_verdict(task.expected), separators=(",", ":"))
     return {
         "task_id": task.task_id,

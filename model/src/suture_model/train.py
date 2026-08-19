@@ -21,13 +21,14 @@ from pathlib import Path
 
 from .train_config import (
     IMAGE_MAX_SIDE, SMOKE_IMAGE_MAX_SIDE, SMOKE_MAX_STEPS, SMOKE_MAX_TASKS,
-    lora_config, trainer_kwargs,
+    lora_config, resolve_model_id, sft_config_kwargs, trainer_kwargs,
 )
 
 _log = logging.getLogger(__name__)
 
 
-def records_from_tasks(tasks_file: Path, max_tasks: int | None = None) -> list[dict]:
+def records_from_tasks(tasks_file: Path, max_tasks: int | None = None,
+                       *, require_sha: bool = True) -> list[dict]:
     """Convert forge task JSONL into two-image SFT records."""
     from suture_forge.schema import Task
     from .dataset_builder import build_record
@@ -39,7 +40,7 @@ def records_from_tasks(tasks_file: Path, max_tasks: int | None = None) -> list[d
         if max_tasks is not None and len(records) >= max_tasks:
             break
         task = Task.model_validate_json(line)
-        rec = build_record(task)
+        rec = build_record(task, require_sha=require_sha)
         if rec is None:
             continue
         records.append({
@@ -83,20 +84,39 @@ def make_dataset(records: list[dict], image_max_side: int | None = None) -> list
                 {"role": "user", "content": rec["prompt"]},
                 {"role": "assistant", "content": rec["response"]},
             ],
+            "chat_template_kwargs": {"enable_thinking": False},
         })
     return rows
 
 
+def _load_vl_model(model_id: str, bnb):
+    """Qwen3-VL uses ImageTextToText; Qwen3.8 DeltaNet uses MultimodalLM."""
+    from transformers import AutoConfig
+    cfg = AutoConfig.from_pretrained(model_id, trust_remote_code=True)
+    mt = (getattr(cfg, "model_type", "") or "").replace("-", "_")
+    kwargs = dict(
+        device_map="auto", torch_dtype="bfloat16",
+        quantization_config=bnb, trust_remote_code=True,
+    )
+    if mt in {"qwen3_vl", "qwen2_vl", "qwen2_5_vl"}:
+        from transformers import AutoModelForImageTextToText
+        return AutoModelForImageTextToText.from_pretrained(model_id, **kwargs)
+    from transformers import AutoModelForMultimodalLM
+    return AutoModelForMultimodalLM.from_pretrained(model_id, **kwargs)
+
+
 def train(smoke: bool = False, epochs: int = 2,
           data: str = "forge/data/train.jsonl", out: str = "/checkpoints/sft",
-          resume: str = "", max_tasks: int | None = None) -> str:
+          resume: str = "", max_tasks: int | None = None,
+          model: str = "") -> str:
     """QLoRA SFT on the forge dataset. Returns the adapter path.
 
     Heavy imports are lazy so `python -m suture_model.train --help` and
     unit tests run without torch. Zero records raise before those imports.
     """
     cap = max_tasks if max_tasks is not None else (SMOKE_MAX_TASKS if smoke else None)
-    records = records_from_tasks(Path(data), max_tasks=cap)
+    # Hashes in JSONL are Mac-side fingerprints; Linux raster differs.
+    records = records_from_tasks(Path(data), max_tasks=cap, require_sha=False)
     if not records:
         raise ValueError("no training records (data file missing or all "
                          "sha256 checks failed)")
@@ -105,12 +125,12 @@ def train(smoke: bool = False, epochs: int = 2,
     _log.info("built %d records from %s", len(records), data)
 
     from datasets import Dataset
-    from transformers import (AutoModelForMultimodalLM, AutoProcessor,
-                              BitsAndBytesConfig)
+    from transformers import AutoProcessor, BitsAndBytesConfig
     from peft import LoraConfig, get_peft_model, PeftModel
     from trl import SFTConfig, SFTTrainer
 
-    model_id = os.environ.get("SUTURE_BASE_MODEL", "Qwen/Qwen3.8-27B")
+    model_id = resolve_model_id(model or None)
+    _log.info("backbone %s", model_id)
     processor = AutoProcessor.from_pretrained(model_id, trust_remote_code=True)
     dataset = Dataset.from_list(rows)
 
@@ -120,9 +140,7 @@ def train(smoke: bool = False, epochs: int = 2,
         bnb_4bit_compute_dtype="bfloat16",
         bnb_4bit_use_double_quant=True,
     )
-    model = AutoModelForMultimodalLM.from_pretrained(
-        model_id, device_map="auto", torch_dtype="bfloat16",
-        quantization_config=bnb, trust_remote_code=True)
+    model = _load_vl_model(model_id, bnb)
     model.config.use_cache = False
     model = get_peft_model(model, LoraConfig(**lora_config(smoke=smoke)))
 
@@ -134,10 +152,12 @@ def train(smoke: bool = False, epochs: int = 2,
         kwargs["gradient_accumulation_steps"] = 1
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
+    import inspect
+    accepted = frozenset(inspect.signature(SFTConfig.__init__).parameters)
     trainer = SFTTrainer(
         model=model, processing_class=processor,
         train_dataset=dataset,
-        args=SFTConfig(**kwargs),
+        args=SFTConfig(**sft_config_kwargs(kwargs, accepted)),
     )
     if resume:
         trainer.train(resume_from_checkpoint=resume)
@@ -162,6 +182,8 @@ def parse_args(argv: list[str] | None = None):
     ap.add_argument("--out", default="/checkpoints/sft")
     ap.add_argument("--resume", default="", help="checkpoint dir to resume from")
     ap.add_argument("--max-tasks", type=int, default=None)
+    ap.add_argument("--model", default="",
+                    help="HF id (default: Qwen/Qwen3-VL-8B-Instruct)")
     return ap.parse_args(argv)
 
 
@@ -169,7 +191,8 @@ def main() -> None:
     args = parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     result = train(smoke=args.smoke, epochs=args.epochs, data=args.data,
-                   out=args.out, resume=args.resume, max_tasks=args.max_tasks)
+                   out=args.out, resume=args.resume, max_tasks=args.max_tasks,
+                   model=args.model)
     print(result)
 
 
