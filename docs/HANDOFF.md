@@ -1,8 +1,8 @@
 # Suture — Handoff (fresh-agent bootstrap)
 
-**What this is:** a fine-tune of Qwen3.8-27B (28B multimodal, Apache-2.0) that
-diffs an underwriting binder vs the issued policy → structured discrepancy
-report (policy-issuance QC). Specs: `README.md` (atomic spec),
+**What this is:** a fine-tune of Qwen3-VL-8B-Instruct (Apache-2.0; 27B is
+opt-in) that diffs an underwriting binder vs the issued policy → structured
+discrepancy report (policy-issuance QC). Specs: `README.md` (atomic spec),
 `CONTRACTS.md` (fixed benchmark contracts), `docs/methodology.md` (shared
 recipe across specula, suture, plumb, habeas).
 
@@ -30,17 +30,21 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
 - **P1 model**: complete — dataset_builder (two images, sha256 self-check,
   `--rlvr-out` rejects SFT), benchmark_eval (mock + JSONL resume), train
   entry with empty-data fail-loud, SYSTEM_PROMPT lists CONTRACTS ids.
-  `cd model && uv run pytest -q` 36 green (no torch).
+  `cd model && uv run pytest -q` 24 green (no torch).
 - **P2 data**: seed-7 pilot 400 (306 FLAG) → train 320 / val 80 overlap 0;
   seed-777 benchmark 1000 (739 FLAG) train overlap 0; leakprobe ROC clean
   vs val and vs benchmark. JSONL is gitignored; regenerate with the CLI.
 - **P2 cloud**: `modal_train.py` delegates to `suture_model.train`, always
   4-bit on `gpu="L4"`. Empty-dataset path is gone.
+- **P3 smoke**: done. Default backbone is `Qwen/Qwen3-VL-8B-Instruct`.
+  `modal run cloud/modal_train.py --smoke` on L4 printed SMOKE OK
+  (ap-ZgCz93ofVUzR7QxKLtC0BG, 4/4 steps, train_loss 18.61, exit 0).
+  27B remains `FULL_BASE_MODEL` / `--model`.
 
 ## Next actions
 
-1. **P3**: `modal run cloud/modal_train.py --smoke` on L4 (4-bit QLoRA).
-   Then schema-lock SFT. Do not mix RLVR into SFT.
+1. **P3 schema-lock SFT**: `modal run cloud/modal_train.py --epochs 2
+   --data forge/data/train.jsonl` on L4. Do not mix RLVR into SFT.
 2. **P4**: GRPO on L4 with `enable_thinking=False` and enough completion
    tokens. Abandon runs where `frac_reward_zero_std` sticks at 1.
 3. Head-to-head on seed 777 after a non-collapsed RLVR checkpoint.
