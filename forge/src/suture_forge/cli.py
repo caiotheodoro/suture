@@ -89,7 +89,11 @@ def split(pilot: str, out_train: str, out_val: str) -> None:
     for group in bins.values():
         group = sorted(group, key=lambda t: t.task_id)
         rng.shuffle(group)
-        n_val = max(1, round(len(group) * 0.2))
+        # Singleton (decile, class) bins would all land in val if n_val=max(1, 20%).
+        if len(group) == 1:
+            train.extend(group)
+            continue
+        n_val = max(1, min(len(group) - 1, round(len(group) * 0.2)))
         val.extend(group[:n_val])
         train.extend(group[n_val:])
     _dump(sorted(train, key=lambda t: t.task_id), out_train)

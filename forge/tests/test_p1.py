@@ -288,3 +288,24 @@ def test_benchmark_writes_when_train_missing(tmp_path):
     tasks = _load(out)
     assert len(tasks) == 8
     assert all(t.difficulty >= 0.0 for t in tasks)
+
+
+def test_split_keeps_singletons_in_train(tmp_path: Path):
+    from suture_forge.cli import split
+    from click.testing import CliRunner
+    rng = random.Random(3)
+    tasks = [generate.task(rng, seed=3, n_discrepancies=0, difficulty=0.11)
+             for _ in range(4)]
+    tasks += [generate.task(rng, seed=3, n_discrepancies=1, difficulty=0.91)]
+    pilot = tmp_path / "pilot.jsonl"
+    pilot.write_text("".join(t.model_dump_json() + "\n" for t in tasks))
+    runner = CliRunner()
+    result = runner.invoke(split, [
+        "--pilot", str(pilot),
+        "--out-train", str(tmp_path / "train.jsonl"),
+        "--out-val", str(tmp_path / "val.jsonl"),
+    ])
+    assert result.exit_code == 0, result.output
+    train_n = (tmp_path / "train.jsonl").read_text().count("\n")
+    val_n = (tmp_path / "val.jsonl").read_text().count("\n")
+    assert train_n >= val_n
