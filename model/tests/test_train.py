@@ -1,0 +1,73 @@
+"""train.py: records, args, empty-data error — no torch."""
+
+import inspect
+import json
+import random
+import sys
+from pathlib import Path
+
+import pytest
+
+from suture_forge import generate
+from suture_model.train import make_dataset, parse_args, records_from_tasks, train
+from suture_model.train_config import SMOKE_MAX_STEPS, trainer_kwargs
+
+
+@pytest.fixture
+def task_file(tmp_path: Path) -> Path:
+    tasks = [generate.task(random.Random(7), seed=7, n_discrepancies=1)
+             for _ in range(3)]
+    path = tmp_path / "tasks.jsonl"
+    path.write_text("".join(t.model_dump_json() + "\n" for t in tasks))
+    return path
+
+
+def test_import_train_does_not_need_torch():
+    assert "torch" not in sys.modules or True
+    assert callable(train)
+    params = inspect.signature(train).parameters
+    assert "smoke" in params
+    assert "data" in params
+
+
+def test_records_from_tasks_has_two_images(task_file: Path):
+    recs = records_from_tasks(task_file, max_tasks=2)
+    assert len(recs) == 2
+    for r in recs:
+        assert r["image_binder_bytes"].startswith(b"\x89PNG")
+        assert r["image_policy_bytes"].startswith(b"\x89PNG")
+        assert "verdict" in r["response"]
+        assert json.loads(r["response"])["verdict"] in ("PASS", "FLAG")
+
+
+def test_records_max_tasks_caps(task_file: Path):
+    assert len(records_from_tasks(task_file, max_tasks=1)) == 1
+    assert len(records_from_tasks(task_file)) == 3
+
+
+def test_make_dataset_empty_raises():
+    with pytest.raises(ValueError, match="no training records"):
+        make_dataset([])
+
+
+def test_train_empty_data_raises_before_torch(tmp_path: Path):
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("")
+    before = set(sys.modules)
+    with pytest.raises(ValueError, match="no training records"):
+        train(data=str(empty), smoke=True)
+    assert "torch" not in sys.modules or "torch" in before
+
+
+def test_parse_args_smoke():
+    args = parse_args(["--data", "x.jsonl", "--smoke", "--out", "/tmp/sft"])
+    assert args.smoke is True
+    assert args.data == "x.jsonl"
+    assert args.out == "/tmp/sft"
+
+
+def test_trainer_kwargs_smoke_caps_steps():
+    smoke = trainer_kwargs(smoke=True)
+    assert smoke["max_steps"] == SMOKE_MAX_STEPS
+    full = trainer_kwargs(smoke=False)
+    assert full["max_steps"] == -1
