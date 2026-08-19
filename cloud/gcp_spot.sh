@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# GCP $300 fallback: spot L4 training marathon. Active account
-# you@example.com, project your-gcp-project.
+# GCP spot L4 fallback. Data is gitignored — regenerate before train.
 set -euo pipefail
 
 PROJECT=${GCP_PROJECT:-your-gcp-project}
@@ -15,9 +14,12 @@ gcloud compute instances create "$NAME" \
   --image-family=ubuntu-2204-lts --image-project=ubuntu-os-cloud \
   --boot-disk-size=100GB \
   --metadata=startup-script='#!/bin/bash
-apt-get update && apt-get install -y python3-pip
-pip3 install torch transformers peft trl accelerate datasets bitsandbytes flash-attn unsloth vllm
+apt-get update && apt-get install -y python3-pip python3-venv git
+pip3 install torch transformers peft trl accelerate datasets bitsandbytes pillow
 cd /root && git clone https://github.com/caiotheodoro/suture.git && cd suture
-python3 -m suture_model.train --data data/train.jsonl 2>&1 | tee /root/train.log'
+export PYTHONPATH=/root/suture/model/src:/root/suture/forge/src
+python3 -m suture_forge.cli pilot --seed 7 --n 400 --out forge/data/pilot.jsonl
+python3 -m suture_forge.cli split --pilot forge/data/pilot.jsonl --out-train forge/data/train.jsonl --out-val forge/data/val.jsonl
+python3 -m suture_model.train --data forge/data/train.jsonl --smoke 2>&1 | tee /root/train.log'
 
 echo "started $NAME (spot L4) — gcloud compute ssh $NAME --zone=$ZONE"
