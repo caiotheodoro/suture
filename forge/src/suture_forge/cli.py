@@ -1,8 +1,7 @@
-"""CLI: pilot, split, leakprobe (same contract as the other forge repos)."""
+"""CLI: pilot, split, leakprobe, benchmark (same contract as sibling forge repos)."""
 
 from __future__ import annotations
 
-import json
 import os
 import random
 
@@ -29,6 +28,14 @@ def _load(path: str) -> list[Task]:
     return out
 
 
+def _bin_key(t: Task) -> tuple:
+    """CONTRACTS §4: stratify on (difficulty decile, discrepancy class)."""
+    decile = min(9, int(t.difficulty * 10))
+    cls = "PASS" if t.expected.verdict == "PASS" else \
+        ",".join(sorted({d.type.value for d in t.expected.discrepancies}))
+    return (decile, cls)
+
+
 @click.group()
 def cli():
     pass
@@ -48,6 +55,27 @@ def pilot(seed: int, n: int, out: str) -> None:
 
 
 @cli.command()
+@click.option("--seed", default=777)
+@click.option("--n", default=1000)
+@click.option("--out", default="data/benchmark.jsonl")
+@click.option("--train", default="data/train.jsonl")
+def benchmark(seed: int, n: int, out: str, train: str) -> None:
+    """Held-out golden benchmark (seed 777), signature-disjoint from train."""
+    rng = random.Random(seed)
+    tasks = [task(rng, seed, n_discrepancies=rng.choice([0, 1, 1, 2]),
+                  difficulty=round(rng.random(), 2)) for _ in range(n)]
+    _dump(tasks, out)
+    n_flag = sum(1 for t in tasks if t.expected.verdict == "FLAG")
+    overlap = 0
+    if os.path.exists(train):
+        overlap = contamination.split_overlap(_load(train), tasks)
+    click.echo(f"wrote {n} benchmark tasks to {out} ({n_flag} FLAG) "
+               f"train_overlap={overlap}")
+    if overlap > 0:
+        raise SystemExit("benchmark overlaps train > 0")
+
+
+@cli.command()
 @click.option("--pilot", default="data/pilot.jsonl")
 @click.option("--out-train", default="data/train.jsonl")
 @click.option("--out-val", default="data/val.jsonl")
@@ -55,10 +83,7 @@ def split(pilot: str, out_train: str, out_val: str) -> None:
     tasks = _load(pilot)
     bins: dict[tuple, list[Task]] = {}
     for t in tasks:
-        decile = min(9, len(t.expected.discrepancies))
-        cls = "PASS" if t.expected.verdict == "PASS" else \
-            ",".join(sorted({d.type.value for d in t.expected.discrepancies}))
-        bins.setdefault((decile, cls), []).append(t)
+        bins.setdefault(_bin_key(t), []).append(t)
     train, val = [], []
     rng = random.Random(7)
     for group in bins.values():
