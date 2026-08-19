@@ -3,6 +3,10 @@
 Derives a consistent policy from the binder, injects N discrepancies into the
 policy fields, renders both to images, and emits a Task with a contamination
 signature. See CONTRACTS.md §3–§5.
+
+Difficulty (CONTRACTS.md §4) steers generation: PNG-only decoy rephrasings,
+near-miss limit/form diffs at difficulty >= 0.6, and OCR/scan noise on the
+rendered image. Addresses are always copied binder → policy (not a 14th class).
 """
 
 from __future__ import annotations
@@ -33,9 +37,50 @@ COVERAGES = {
     "equipment_breakdown": (200_000.0, 2_500.0),
     "umbrella": (2_000_000.0, 10_000.0),
 }
-FORMS = ["CP 00 01", "CP 00 10", "CP 10 30", "IL 00 17", "CG 00 01",
-         "CA 00 01", "CM 00 01", "EB 00 01", "GL 04 02"]
+
+# Public ISO catalog — see docs/corpus/iso-aais-acord.md. Dropped nonstandard
+# CP 00 01, GL 04 02, EB 00 01. FORM_ADDED uses CG 21 47 (not in this pool).
+FORMS = [
+    "CP 00 10",  # Building and Personal Property Coverage Form
+    "CP 10 30",  # Causes of Loss — Special Form
+    "IL 00 17",  # Common Policy Conditions
+    "CG 00 01",  # Commercial General Liability Coverage Form
+    "CA 00 01",  # Business Auto Coverage Form
+    "CM 00 01",  # Commercial Inland Marine Conditions
+    "CR 00 21",  # Commercial Crime Coverage Form (Discovery)
+    "CU 00 01",  # Commercial Liability Umbrella Coverage Form
+    "EB 00 20",  # Equipment Breakdown Protection Coverage Form
+]
 ALL = list(DiscrepancyType)
+
+ADDRESSES = [
+    "100 Main St, Springfield, IL 62701",
+    "500 Harbor Blvd, Oakland, CA 94607",
+    "22 Pine Ridge Rd, Denver, CO 80202",
+    "9 Canal St, New Orleans, LA 70130",
+]
+
+# Easy FORM_ADDED: real ISO endorsement not in the binder sample pool.
+EASY_ADDED_FORM = "CG 21 47"  # Employment-Related Practices Exclusion
+# Near-miss counterparts (similar form numbers); not in FORMS so they can be added.
+SIMILAR_FORMS = [
+    ("CP 00 10", "CP 00 17"),  # BPP vs Condominium Association
+    ("CP 10 30", "CP 10 20"),  # Special vs Broad causes of loss
+    ("CG 00 01", "CG 00 02"),  # occurrence CGL vs claims-made CGL
+    ("CA 00 01", "CA 00 05"),  # Business Auto vs Garage
+    ("IL 00 17", "IL 00 21"),  # Common Policy Conditions vs Nuclear Energy Exclusion
+]
+
+# PNG-only aliases; structured coverage keys stay canonical.
+DECOY_ALIASES = {
+    "general_liability": "CGL",
+    "property": "BPP",
+    "auto": "business auto",
+    "inland_marine": "IM floater",
+    "crime": "employee dishonesty",
+    "equipment_breakdown": "boiler and machinery",
+    "umbrella": "excess liability",
+}
 
 
 def _copy_binder(b: Binder) -> Policy:
@@ -48,7 +93,23 @@ def _copy_binder(b: Binder) -> Policy:
                    for k, c in b.coverages.items()},
         forms=list(b.forms),
         premium=b.premium,
+        mailing_address=b.mailing_address,
+        risk_address=b.risk_address,
     )
+
+
+def _limit_mult(difficulty: float, lower: bool) -> float:
+    if difficulty >= 0.6:
+        return 0.95 if lower else 1.05
+    return 0.8 if lower else 1.2
+
+
+def _form_to_add(binder_forms: list[str], difficulty: float) -> str:
+    if difficulty >= 0.6:
+        for src, dst in SIMILAR_FORMS:
+            if src in binder_forms and dst not in binder_forms:
+                return dst
+    return EASY_ADDED_FORM
 
 
 def generate_pair(rng: random.Random,
@@ -68,6 +129,8 @@ def generate_pair(rng: random.Random,
         coverages={},
         forms=rng.sample(FORMS, k=rng.randint(3, 5)),
         premium=rng.choice([4500, 6800, 9200, 12400]),
+        mailing_address=rng.choice(ADDRESSES),
+        risk_address=rng.choice(ADDRESSES),
     )
     for cov, (lim, ded) in COVERAGES.items():
         if rng.random() < 0.8:
@@ -98,17 +161,21 @@ def generate_pair(rng: random.Random,
     elif DiscrepancyType.FORM_MISSING in inj:
         policy.forms = []
     if DiscrepancyType.FORM_ADDED in inj:
-        policy.forms.append("GL 21 05")
+        add = _form_to_add(binder.forms, difficulty)
+        if add not in policy.forms:
+            policy.forms.append(add)
     if DiscrepancyType.LIMIT_LOWER in inj:
         common = set(binder.coverages) & set(policy.coverages)
         if common:
             cov = next(iter(common))
-            policy.coverages[cov].limit = round(binder.coverages[cov].limit * 0.8)
+            policy.coverages[cov].limit = round(
+                binder.coverages[cov].limit * _limit_mult(difficulty, True))
     if DiscrepancyType.LIMIT_HIGHER in inj:
         common = set(binder.coverages) & set(policy.coverages)
         if common:
             cov = next(iter(common))
-            policy.coverages[cov].limit = round(binder.coverages[cov].limit * 1.2)
+            policy.coverages[cov].limit = round(
+                binder.coverages[cov].limit * _limit_mult(difficulty, False))
     if DiscrepancyType.DEDUCTIBLE_HIGHER in inj:
         common = set(binder.coverages) & set(policy.coverages)
         if common:
@@ -129,15 +196,17 @@ def task(rng: random.Random, seed: int, n_discrepancies: int = 1,
         inj = [DiscrepancyType(rng.choice(ALL)) for _ in range(n_discrepancies)]
         binder, policy, injected = generate_pair(rng, inj, difficulty)
         if oracle_gate(binder, policy, injected):
-            img_b = render_doc(binder, "BINDER")
-            img_p = render_doc(policy, "POLICY")
+            task_id = f"pol-{seed}-{rng.randint(0, 10**9):09d}"
+            img_b = render_doc(binder, "BINDER", difficulty, task_id)
+            img_p = render_doc(policy, "POLICY", difficulty, task_id)
             return Task(
-                task_id=f"pol-{seed}-{rng.randint(0, 10**9):09d}",
+                task_id=task_id,
                 seed=seed, binder=binder, policy=policy,
                 image_binder_sha256=hashlib.sha256(img_b).hexdigest(),
                 image_policy_sha256=hashlib.sha256(img_p).hexdigest(),
                 expected=verify(binder, policy),
                 signature=signature(binder, policy),
+                difficulty=difficulty,
             )
     raise RuntimeError(f"oracle gate failed n_discrepancies={n_discrepancies}")
 
@@ -149,26 +218,82 @@ def signature(binder: Binder, policy: Policy) -> str:
         json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def render_doc(obj: Binder | Policy, title: str) -> bytes:
+def _decoy_rng(task_id: str, difficulty: float, title: str) -> random.Random:
+    seed = int(hashlib.sha256(
+        f"{task_id}:{difficulty:.2f}:{title}:decoy".encode()).hexdigest()[:8], 16)
+    return random.Random(seed)
+
+
+def _doc_lines(obj: Binder | Policy, title: str, difficulty: float = 0.5,
+               task_id: str = "") -> list[str]:
+    """Plain-text lines drawn onto the PNG (decoys live here only)."""
+    rng = _decoy_rng(task_id, difficulty, title)
+    keys = list(obj.coverages)
+    n = min(len(keys), round(difficulty * 3))
+    alias = set(rng.sample(keys, k=n)) if n else set()
+    lines = [title]
+    lines.append(f"Named insured: {obj.named_insured}")
+    if obj.mailing_address:
+        lines.append(f"Mailing: {obj.mailing_address}")
+    if obj.risk_address:
+        lines.append(f"Risk: {obj.risk_address}")
+    lines.append(f"Period: {obj.effective_date} - {obj.expiration_date}")
+    lines.append(f"Premium: {obj.premium:g}")
+    lines.append("Coverages:")
+    for cov, c in obj.coverages.items():
+        label = DECOY_ALIASES.get(cov, cov) if cov in alias else cov
+        lines.append(f"{label}: limit {c.limit:g} / ded {c.deductible:g}")
+    lines.append("Forms:")
+    lines.extend(obj.forms)
+    for ai in obj.additional_insureds:
+        lines.append(f"AI: {ai}")
+    return lines
+
+
+def render_doc(obj: Binder | Policy, title: str, difficulty: float = 0.5,
+               task_id: str = "") -> bytes:
     img = Image.new("RGB", (640, 880), "white")
     d = ImageDraw.Draw(img)
     font = ImageFont.load_default(size=18)
     small = ImageFont.load_default(size=14)
     y = 20
-    d.text((20, y), title, fill="black", font=font); y += 24
-    d.text((20, y), f"Named insured: {obj.named_insured}", fill="black", font=small); y += 18
-    d.text((20, y), f"Period: {obj.effective_date} - {obj.expiration_date}", fill="black", font=small); y += 18
-    d.text((20, y), f"Premium: {obj.premium:g}", fill="black", font=small); y += 22
-    d.text((20, y), "Coverages:", fill="black", font=small); y += 16
-    for cov, c in obj.coverages.items():
-        d.text((24, y), f"{cov}: limit {c.limit:g} / ded {c.deductible:g}", fill="black", font=small); y += 16
-    y += 6
-    d.text((20, y), "Forms:", fill="black", font=small); y += 16
-    for f in obj.forms:
-        d.text((24, y), f, fill="black", font=small); y += 14
-    y += 6
-    for ai in obj.additional_insureds:
-        d.text((20, y), f"AI: {ai}", fill="black", font=small); y += 14
+    for i, line in enumerate(_doc_lines(obj, title, difficulty, task_id)):
+        use, step = (font, 22) if i == 0 else (small, 16)
+        d.text((20, y), line, fill="black", font=use)
+        y += step
+    img = _augment_png(img, difficulty, task_id)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
+
+
+def _augment_png(img: Image.Image, difficulty: float, task_id: str = "") -> Image.Image:
+    """OCR-ish noise / rotation / glare, scaled by difficulty. Deterministic."""
+    if difficulty < 0.25:
+        return img
+    seed = int(hashlib.sha256(
+        f"{task_id}:{difficulty:.2f}".encode()).hexdigest()[:8], 16)
+    rng = random.Random(seed)
+    angle = (difficulty - 0.25) * 10.0
+    if rng.random() < 0.5:
+        angle = -angle
+    out = img.rotate(angle, resample=Image.BICUBIC, expand=False, fillcolor="white")
+    px = out.load()
+    w, h = out.size
+    n = int(w * h * 0.008 * difficulty)
+    for _ in range(n):
+        x, y = rng.randrange(w), rng.randrange(h)
+        jitter = rng.randint(-35, 35)
+        r, g, b = px[x, y]
+        px[x, y] = (
+            max(0, min(255, r + jitter)),
+            max(0, min(255, g + jitter)),
+            max(0, min(255, b + jitter)),
+        )
+    fade = int(40 + 80 * difficulty)
+    for i in range(min(80, w)):
+        for j in range(min(80, h)):
+            r, g, b = px[i, j]
+            bump = int(fade * (1 - i / 80) * (1 - j / 80))
+            px[i, j] = (min(255, r + bump), min(255, g + bump), min(255, b + bump))
+    return out
