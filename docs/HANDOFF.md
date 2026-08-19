@@ -26,31 +26,35 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
   mailing/risk address copied (not a 14th class), difficulty drives decoys/
   near-miss/OCR, scorer has precision + HIGH recall + citation exact-match
   (unparseable FLAG tasks keep recall weight), `benchmark` CLI, split on
-  difficulty decile. `make validate` 23 green.
+  difficulty decile. `make validate` 24 green.
 - **P1 model**: complete — dataset_builder (two images, sha256 self-check,
   `--rlvr-out` rejects SFT), benchmark_eval (mock + JSONL resume), train
   entry with empty-data fail-loud, SYSTEM_PROMPT lists CONTRACTS ids.
-  `cd model && uv run pytest -q` 32 green (no torch).
-- **P2+ not started**: seed-777 golden benchmark regen, cloud/modal_train
-  real dataset path, smoke LoRA, RLVR, head-to-head.
+  `cd model && uv run pytest -q` 36 green (no torch).
+- **P2 data**: seed-7 pilot 400 (306 FLAG) → train 320 / val 80 overlap 0;
+  seed-777 benchmark 1000 (739 FLAG) train overlap 0; leakprobe ROC clean
+  vs val and vs benchmark. JSONL is gitignored; regenerate with the CLI.
+- **P2 cloud**: `modal_train.py` delegates to `suture_model.train`, always
+  4-bit on `gpu="L4"`. Empty-dataset path is gone.
 
 ## Next actions
 
-1. **P2**: regen seed-7 train/val (signatures changed with ontology), then
-   `cli benchmark --seed 777 --n 1000`; leakprobe vs train.
-2. **cloud-train**: wire `modal_train.py` to `suture_model.train` (it currently
-   trains on an empty dataset). `enable_thinking=False`.
-3. **P3**: `modal run cloud/modal_train.py --smoke` then schema-lock SFT.
-   Do not mix RLVR into SFT. Do not continue from a collapsed GRPO run.
+1. **P3**: `modal run cloud/modal_train.py --smoke` on L4 (4-bit QLoRA).
+   Then schema-lock SFT. Do not mix RLVR into SFT.
+2. **P4**: GRPO on L4 with `enable_thinking=False` and enough completion
+   tokens. Abandon runs where `frac_reward_zero_std` sticks at 1.
+3. Head-to-head on seed 777 after a non-collapsed RLVR checkpoint.
 
 ## Bootstrap (fresh agent)
 
 ```sh
 cd ~/Documents/personal/suture
 make sync && make validate
-cd forge && uv run python -m suture_forge.cli pilot --seed 7 --n 400 --out data/pilot.jsonl
-cd forge && uv run python -m suture_forge.cli split --pilot data/pilot.jsonl --out-train data/train.jsonl --out-val data/val.jsonl
-cd forge && uv run python -m suture_forge.cli leakprobe --train data/train.jsonl --eval-file data/val.jsonl
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli pilot --seed 7 --n 400 --out data/pilot.jsonl
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli split --pilot data/pilot.jsonl --out-train data/train.jsonl --out-val data/val.jsonl
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli leakprobe --train data/train.jsonl --eval-file data/val.jsonl
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli leakprobe --train data/train.jsonl --eval-file data/benchmark.jsonl
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli benchmark --seed 777 --n 1000 --out data/benchmark.jsonl --train data/train.jsonl
 ```
 
 ## Environment (already configured)

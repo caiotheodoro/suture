@@ -74,3 +74,23 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   two numbering systems on one schedule without an edition story;
   (c) license/paywalled ISO text as the corpus — out of scope, we only
   need public form *names and numbers*.
+
+
+## 2026-08-19 — P2 — Modal L4 always 4-bit QLoRA
+- Decision: Primary GPU is Modal L4 24GB. `cloud/modal_train.py` always
+  loads Qwen3.8-27B in 4-bit NF4 and delegates to `suture_model.train`.
+  Smoke stays quantized (`load_in_4bit=not smoke` is forbidden — bf16 27B
+  VL OOMs on L4). Two page images are thumbnailed to 256px (smoke) / 384px
+  (full). `enable_thinking=False`. SFT loss is `nll`. LoRA r=8 for smoke,
+  r=32 otherwise. A100 is GCP spot fallback for longer marathons, not
+  required for smoke or a first SFT.
+- Rationale: specula already validated DeltaNet QLoRA on this exact L4
+  SKU; two images cost more vision tokens than specula's one label, so
+  thumbs are tighter. Thinking tokens ate GRPO completions in specula
+  (recall 0.000).
+- Evidence: `test_l4_trainer_kwargs_disable_thinking_and_nll`,
+  `test_make_dataset_thumbnails_for_l4`, `test_modal_never_trains_on_empty_list`,
+  `test_modal_uses_l4_string_gpu`. Seed-777 n=1000, 739 FLAG, train overlap 0.
+- Alternatives rejected: (a) bf16 smoke "to test the real model" — OOM;
+  (b) A100-only — burns GCP quota the L4 credit already covers for smoke;
+  (c) empty `train_dataset=[]` placeholder — the P0 bug this replaces.
