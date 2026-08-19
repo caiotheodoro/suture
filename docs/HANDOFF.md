@@ -10,8 +10,8 @@ recipe across specula, suture, plumb, habeas).
 
 ```
 forge/    suture_forge: seeded binder/policy generator + diff verifier-as-
-          oracle + contamination monitor + CLI (pilot/split/leakprobe)
-model/    suture_model: dataset builder (stub), benchmark eval (stub),
+          oracle + contamination monitor + CLI (pilot/split/leakprobe/benchmark)
+model/    suture_model: dataset builder, train entry, benchmark eval,
           schema.py = model-output contract + parser + SYSTEM_PROMPT
 cloud/    Modal app (L4 24GB, QLoRA) + Dockerfile + GCP spot script
 eval/     deterministic golden harness notes
@@ -19,25 +19,29 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
           methodology.md
 ```
 
-## Status (2026-08-17)
+## Status (2026-08-19)
 
-- **P0 scaffold**: complete — README, CONTRACTS, forge (schema, diff oracle,
-  generator, score, contamination, cli), model, cloud, docs.
-- **Verified green**: `make validate` (5 tests; every discrepancy type
-  reachable); 400-task pilot (301 FLAG), split overlap 0, contamination
-  leak-probe ROC clean.
-- **P1+ not started**: ontology verification, golden benchmark, dataset
-  builder, SFT, RLVR, head-to-head.
+- **P0 scaffold**: complete.
+- **P1 forge**: complete — ISO catalog in `docs/corpus/iso-aais-acord.md`,
+  mailing/risk address copied (not a 14th class), difficulty drives decoys/
+  near-miss/OCR, scorer has precision + HIGH recall + citation exact-match
+  (unparseable FLAG tasks keep recall weight), `benchmark` CLI, split on
+  difficulty decile. `make validate` 23 green.
+- **P1 model**: complete — dataset_builder (two images, sha256 self-check,
+  `--rlvr-out` rejects SFT), benchmark_eval (mock + JSONL resume), train
+  entry with empty-data fail-loud, SYSTEM_PROMPT lists CONTRACTS ids.
+  `cd model && uv run pytest -q` 32 green (no torch).
+- **P2+ not started**: seed-777 golden benchmark regen, cloud/modal_train
+  real dataset path, smoke LoRA, RLVR, head-to-head.
 
 ## Next actions
 
-1. **P1**: re-verify coverage/form ontology (ISO/AAIS/ACORD references) that
-   the diff oracle relies on; add decoy rephrasings + OCR-noise augmentation.
-2. **P2**: build golden benchmark (seed 777) via the CLI; run pilot/split/
-   leakprobe on the full set.
-3. **P3**: dataset builder + **smoke LoRA on Modal** to validate Qwen3.8-27B
-   DeltaNet fine-tuning tooling (shared gate; specula is the lead).
-4. Wire a provider adapter into `benchmark_eval._predict_one` for head-to-head.
+1. **P2**: regen seed-7 train/val (signatures changed with ontology), then
+   `cli benchmark --seed 777 --n 1000`; leakprobe vs train.
+2. **cloud-train**: wire `modal_train.py` to `suture_model.train` (it currently
+   trains on an empty dataset). `enable_thinking=False`.
+3. **P3**: `modal run cloud/modal_train.py --smoke` then schema-lock SFT.
+   Do not mix RLVR into SFT. Do not continue from a collapsed GRPO run.
 
 ## Bootstrap (fresh agent)
 
