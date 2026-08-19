@@ -158,3 +158,18 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   final acc 0.510.
 - Alternatives rejected: (a) resume the 0.52 adapter — would mix collators;
   (b) GRPO — JSON prior still unmeasured; (c) more epochs — same plateau.
+
+
+## 2026-08-19 — P3 — val parse-rate 0.94; content still weak
+- Decision: Treat `/checkpoints/sft-vl/final` as schema-locked enough for
+  GRPO. Do not spend another SFT epoch on parse rate. Do not call this a
+  QC win: severity-weighted recall is 0.22.
+- Rationale: token accuracy 0.51 was the wrong gate. 75/80 val rows emit
+  parseable CONTRACTS JSON. Residual misses are the RLVR regime (oracle
+  F1), not a collator bug.
+- Evidence: `modal run cloud/modal_eval.py --data forge/data/val.jsonl
+  --adapter /checkpoints/sft-vl/final` exit 0, ap-DL3Cgan9qPOUwFfVdAictx,
+  n=80, parse_rate 0.9375, severity_weighted_recall 0.216, high_recall
+  0.241, precision 0.236, citation_exact_match 0.462.
+- Alternatives rejected: (a) more SFT for 1.0 parse — 0.94 is enough to
+  start GRPO; (b) GRPO tonight without recording the val numbers.
