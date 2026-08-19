@@ -2,20 +2,63 @@
 
 from __future__ import annotations
 
-from .schema import SEVERITY_WEIGHTS, DiscrepancyType, Verdict
+from .schema import HIGH_TYPES, SEVERITY_WEIGHTS, DiscrepancyType, Severity, Verdict
 from .verify import types_of
+
+_HIGH = Severity.HIGH
+
+
+def _caught(e, pred_types, pred_sev) -> bool:
+    """Caught iff type matches; HIGH classes also match severity."""
+    if e.type not in pred_types:
+        return False
+    if e.type in HIGH_TYPES:
+        return e.severity in pred_sev.get(e.type, set())
+    return True
+
+
+def _pred_matches_expected(t, s, expected: Verdict) -> bool:
+    for e in expected.discrepancies:
+        if e.type == t and (e.type not in HIGH_TYPES or e.severity == s):
+            return True
+    return False
 
 
 def score_predictions(expected: Verdict, predicted: Verdict | None) -> dict[str, float]:
-    parsed = predicted is not None
-    if not parsed:
-        return {"caught": 0.0, "total": 0.0, "fp": 0.0, "parsed": 0.0}
-    exp = {(d.type, d.severity) for d in expected.discrepancies}
-    pred = {(d.type, d.severity) for d in predicted.discrepancies}
-    total = sum(SEVERITY_WEIGHTS[s] for _, s in exp)
-    caught = sum(SEVERITY_WEIGHTS[s] for t, s in exp if (t, s) in pred)
-    fp = sum(1 for t, s in pred if (t, s) not in exp)
-    return {"caught": caught, "total": total, "fp": fp, "parsed": 1.0}
+    total = sum(SEVERITY_WEIGHTS[e.severity] for e in expected.discrepancies)
+    high_total = sum(SEVERITY_WEIGHTS[e.severity] for e in expected.discrepancies
+                     if e.type in HIGH_TYPES)
+    if predicted is None:
+        return {"caught": 0.0, "total": total, "fp": 0.0, "parsed": 0.0,
+                "emitted": 0.0, "precision": 0.0, "high_total": high_total,
+                "high_caught": 0.0, "citation_hits": 0.0, "citation_total": 0.0}
+    pred_types = {d.type for d in predicted.discrepancies}
+    pred_sev: dict = {}
+    for d in predicted.discrepancies:
+        pred_sev.setdefault(d.type, set()).add(d.severity)
+    caught = 0.0
+    high_caught = 0.0
+    citation_total = 0.0
+    citation_hits = 0.0
+    for e in expected.discrepancies:
+        if not _caught(e, pred_types, pred_sev):
+            continue
+        caught += SEVERITY_WEIGHTS[e.severity]
+        if e.type in HIGH_TYPES:
+            high_caught += SEVERITY_WEIGHTS[e.severity]
+        citation_total += 1.0
+        cands = [p for p in predicted.discrepancies
+                 if p.type == e.type and (e.type not in HIGH_TYPES or p.severity == e.severity)]
+        if cands and any(p.citation == e.citation for p in cands):
+            citation_hits += 1.0
+    emitted = float(len(predicted.discrepancies))
+    fp = sum(1 for p in predicted.discrepancies
+             if not _pred_matches_expected(p.type, p.severity, expected))
+    precision = ((emitted - fp) / emitted) if emitted else 0.0
+    return {"caught": caught, "total": total, "fp": fp, "parsed": 1.0,
+            "emitted": emitted, "precision": precision,
+            "high_total": high_total, "high_caught": high_caught,
+            "citation_hits": citation_hits, "citation_total": citation_total}
 
 
 def summarize(results: list[dict[str, float]]) -> dict[str, float]:
@@ -23,13 +66,22 @@ def summarize(results: list[dict[str, float]]) -> dict[str, float]:
     if not n:
         return {}
     total_w = sum(r["total"] for r in results)
+    high_w = sum(r.get("high_total", 0.0) for r in results)
+    emitted = sum(r.get("emitted", 0.0) for r in results)
+    fp = sum(r["fp"] for r in results)
+    cit_hits = sum(r.get("citation_hits", 0.0) for r in results)
+    cit_total = sum(r.get("citation_total", 0.0) for r in results)
     return {
         "n_tasks": float(n),
         "parse_rate": sum(r["parsed"] for r in results) / n,
         "severity_weighted_recall": sum(r["caught"] for r in results) / total_w
         if total_w else 1.0,
+        "high_recall": sum(r.get("high_caught", 0.0) for r in results) / high_w
+        if high_w else 1.0,
+        "precision": (emitted - fp) / emitted if emitted else 1.0,
+        "citation_exact_match": cit_hits / cit_total if cit_total else 1.0,
         "n_discrepancy_tasks": float(sum(1 for r in results if r["total"] > 0)),
-        "false_positives_per_task": sum(r["fp"] for r in results) / n,
+        "false_positives_per_task": fp / n,
     }
 
 
