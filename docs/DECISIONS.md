@@ -209,3 +209,22 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) drop the FP penalty — would invite random
   types; (b) keep training rlvr-50 with a new reward — adapter already
   collapsed toward PASS[].
+
+
+## 2026-08-19 — P4 — stop L4 G=2 GRPO; keep SFT
+- Decision: `/checkpoints/sft-vl/final` is the model. Do not keep
+  `rlvr-50` or `rlvr-50b`. Do not spend more L4 GRPO at G=2. P6 is SFT
+  vs base (and frontier later), not vs these adapters.
+- Rationale: the zero-recall floor made empty FLAG -1.0, so mean train
+  reward fell to -0.63, but the policy still shortened (mean_length 22,
+  last step all length 13, `frac_reward_zero_std` 23/50 at 1). Val
+  parse_rate rose to 0.9875 while recall fell again 0.216 → 0.069. G=2
+  cannot keep a listing policy when PASS[] is the short, parseable mode.
+- Evidence: train ap-PiaoOGxlCGvMSGJtk6rbMo exit 0, 50/50, train_runtime
+  804s, first sample still PASS[], reward mean -0.628,
+  frac_reward_zero_std mean 0.825 n_eq_1=23/50. Eval
+  ap-ZGD41QvidqfeYVrDT1mRK1 exit 0, n=80, parse_rate 0.9875,
+  severity_weighted_recall 0.069, high_recall 0.069, precision 0.174,
+  citation_exact_match 0.25, false_positives_per_task 0.238.
+- Alternatives rejected: (a) 200 more G=2 steps — same short-JSON attractor;
+  (b) G=8 on L4 — likely OOM; (c) P6 on rlvr-50b — worse than SFT.

@@ -43,18 +43,17 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
 - **P3 SFT / schema**: `/checkpoints/sft-vl/final` is the SFT prior. Val
   n=80 parse_rate 0.9375, severity-weighted recall 0.216 (ap-DL3Cgan9qPOUwFfVdAictx).
 - **P4 GRPO smoke**: RLVR SMOKE OK ap-osUl0ghuleX0tqKPXfJF5X, frac_reward_zero_std=0.
-- **P4 GRPO-50**: `/checkpoints/rlvr-50` is a miss. Train did not collapse
-  (ap-7ZJwYHG35sVZyPf5FBaB5o) but val recall fell to 0.135 — first sample
-  was `{"verdict":"PASS","discrepancies":[]}`. Do not evaluate P6 on it.
-  Zero-recall FLAG now scores -1.0. `cd model && uv run pytest -q` 59 green.
+- **P4 GRPO-50**: miss. `/checkpoints/rlvr-50` val recall 0.135
+  (ap-jGpEfd61MnJpMArgsdeJM5). `/checkpoints/rlvr-50b` (zero-recall floor)
+  val recall 0.069, parse_rate 0.9875 (ap-ZGD41QvidqfeYVrDT1mRK1). Keep
+  `/checkpoints/sft-vl/final`. `cd model && uv run pytest -q` 59 green.
 
 ## Next actions
 
-1. **P4 retry**: 50-step GRPO from `/checkpoints/sft-vl/final` as `rlvr-50b`
-   with the zero-recall floor. Kill if `frac_reward_zero_std` sticks at 1.
-   Compare val recall to 0.216; keep SFT if it does not beat it.
-2. **P6** seed-777 head-to-head only after an RLVR adapter that beats SFT
-   recall, or after recording that GRPO did not.
+1. **Stop L4 G=2 GRPO.** SFT is the adapter. G=8 needs a bigger GPU later.
+2. **P6**: val base 8B vs SFT (missing adapter path loads base), then
+   seed-777 vs SFT when credits allow. Frontier later. Do not score RLVR
+   adapters as the suture model.
 
 ## Bootstrap (fresh agent)
 
