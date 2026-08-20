@@ -243,3 +243,19 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   citation_exact_match 0.0. SFT ap-DL3Cgan9qPOUwFfVdAictx recall 0.216.
 - Alternatives rejected: (a) treat GRPO parse_rate 0.99 as the win —
   content got worse; (b) seed-777 tonight — ~2h L4, same adapter.
+
+
+## 2026-08-20 — P6 — seed-777 SFT recall 0.16; val was optimistic
+- Decision: Publish `/checkpoints/sft-vl/final` as the suture number on
+  seed-777: recall 0.163, parse 0.924. Do not round this up to the val
+  0.216. Do not wait for RLVR or 27B.
+- Rationale: n=1000 / 739 FLAG is the contracted set. It is the same
+  direction as val (schema mostly locked, content weak) and a bit lower,
+  which is what a held-out seed should do. Targets remain 0.95.
+- Evidence: ap-qbhWMNFe3CzjiMSGyykf3D exit 0, scored_now 1000,
+  parse_rate 0.924, severity_weighted_recall 0.163, high_recall 0.171,
+  precision 0.244, citation_exact_match 0.404,
+  false_positives_per_task 0.526. JSONL on volume
+  `/checkpoints/eval/sft-vl-bench777.jsonl`.
+- Alternatives rejected: (a) report val 0.216 as the benchmark; (b) run
+  8B base on all 1000 tonight — same 2h, val already showed 0.038.

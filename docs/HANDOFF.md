@@ -49,13 +49,15 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
   `/checkpoints/sft-vl/final`. `cd model && uv run pytest -q` 59 green.
 
 - **P6 val (n=80)**: 8B base recall 0.038 / parse 0.9875
-  (ap-Kh7kMPmNYGZ0GP9Nyvm6FI). SFT recall 0.216 / parse 0.9375. SFT is
-  the content win; base already knew the JSON envelope.
+  (ap-Kh7kMPmNYGZ0GP9Nyvm6FI). SFT recall 0.216 / parse 0.9375.
+- **P6 seed-777 (n=1000)**: SFT recall 0.163, HIGH 0.171, precision 0.244,
+  parse 0.924, citation 0.404 (ap-qbhWMNFe3CzjiMSGyykf3D). Below the
+  0.95 CONTRACTS targets. Val was a bit optimistic.
 
 ## Next actions
 
-1. **P6 seed-777** on `/checkpoints/sft-vl/final` (~2h L4). Then frontier
-   if API keys exist. Do not score rlvr-50 / rlvr-50b as the model.
+1. **Frontier H2H** needs an OpenAI-compat provider and API keys. Not
+   started. Do not score rlvr-50 / rlvr-50b as the model.
 2. **GRPO later** only with G≥8 on a bigger GPU. L4 G=2 is closed.
 
 ## Bootstrap (fresh agent)
