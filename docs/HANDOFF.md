@@ -50,14 +50,14 @@ docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
 
 - **P6 val (n=80)**: 8B base recall 0.038 / parse 0.9875
   (ap-Kh7kMPmNYGZ0GP9Nyvm6FI). SFT recall 0.216 / parse 0.9375.
-- **P6 seed-777 (n=1000)**: SFT recall 0.163, HIGH 0.171, precision 0.244,
-  parse 0.924, citation 0.404 (ap-qbhWMNFe3CzjiMSGyykf3D). Below the
-  0.95 CONTRACTS targets. Val was a bit optimistic.
+- **P6 seed-777 (n=1000)**: Luna recall **0.373** / parse 0.972 / citation 0.
+  SFT recall 0.163 / parse 0.924 / citation **0.404**. 8B base recall 0.098
+  / parse 0.973 / citation 0. SFT beats base; Luna beats SFT on recall.
+  DeepSeek not scored (text-only).
 
 ## Next actions
 
-1. **Frontier H2H** needs an OpenAI-compat provider and API keys. Not
-   started. Do not score rlvr-50 / rlvr-50b as the model.
+1. **Qwen 2.4T** if a vision host appears. Do not OCR-then-DeepSeek.
 2. **GRPO later** only with G≥8 on a bigger GPU. L4 G=2 is closed.
 
 ## Bootstrap (fresh agent)

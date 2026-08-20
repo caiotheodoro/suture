@@ -1,17 +1,20 @@
 # Suture — Benchmark Report
 
-Seed-777 n=1000, 739 FLAG, train overlap 0. Suture model is 8B SFT
-(`Qwen/Qwen3-VL-8B-Instruct` QLoRA), not 27B+RLVR. Frontier not run.
+Seed-777 n=1000, 739 FLAG, train overlap 0. Same two PNGs, same scorer.
+Suture model is 8B SFT, not 27B+RLVR. DeepSeek v4-flash is text-only (not scored).
 
 | Model | Severity-w. recall | HIGH recall | Precision | Parse | Citation |
 |---|---|---|---|---|---|
-| **SFT `/checkpoints/sft-vl/final`** | 0.163 | 0.171 | 0.244 | 0.924 | 0.404 |
-| Qwen3.8-2.4T-A95B (frontier) | — | — | — | — | — |
-| DeepSeek v4-flash (frontier) | — | — | — | — | — |
-| 8B base (zero-shot) | val only: 0.038 | 0.034 | 0.095 | 0.988 | 0.000 |
+| GPT-5.6 Luna (zero-shot, vision) | **0.373** | **0.388** | **0.344** | 0.972 | 0.000 |
+| **SFT `/checkpoints/sft-vl/final`** | 0.163 | 0.171 | 0.244 | 0.924 | **0.404** |
+| 8B base (zero-shot) | 0.098 | 0.115 | 0.278 | 0.973 | 0.000 |
+| Qwen3.8-2.4T-A95B | — | — | — | — | not run |
+| DeepSeek v4-flash | — | — | — | — | text-only API |
 
-Run: `modal run --detach cloud/modal_eval.py --data forge/data/benchmark.jsonl --adapter /checkpoints/sft-vl/final --name sft-vl-bench777`
-ap-qbhWMNFe3CzjiMSGyykf3D exit 0, scored_now 1000, JSONL `/checkpoints/eval/sft-vl-bench777.jsonl`.
+Luna used CONTRACTS type ids (unlike specula's label run) but empty citations.
+One Luna request timed out (unparsed). JSONL `forge/data/eval-luna.jsonl`.
+SFT: ap-qbhWMNFe3CzjiMSGyykf3D `/checkpoints/eval/sft-vl-bench777.jsonl`.
+8B base: ap-BKUHnlVNgv3MWSfc8U045y `/checkpoints/eval/8b-base-bench777.jsonl`.
 
 Run book: `cd forge && uv run python -m suture_forge.cli pilot --seed 777 --n 1000 --out data/benchmark.jsonl` then `model` bench eval. Contamination: train/bench signature overlap = 0; leak probe ROC green.
 

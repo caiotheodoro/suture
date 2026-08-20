@@ -259,3 +259,21 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   `/checkpoints/eval/sft-vl-bench777.jsonl`.
 - Alternatives rejected: (a) report val 0.216 as the benchmark; (b) run
   8B base on all 1000 tonight — same 2h, val already showed 0.038.
+
+
+## 2026-08-20 — P6 — Luna 0.37 recall, SFT 0.16, 8B base 0.10
+- Decision: Publish the seed-777 H2H as Luna > SFT > 8B base on
+  severity-weighted recall. SFT is the only row with citation match
+  (0.404). Do not call this a beat-frontier win: Luna is ahead on
+  recall and precision. DeepSeek stays unscored.
+- Rationale: same JSONL, two images, same scorer. Luna emitted real
+  CONTRACTS type ids (deductible/limit/premium/coverage). SFT taught
+  citation format the frontier did not copy. 8B base already parses
+  (0.973) and catches some types (0.098); the LoRA is a real but
+  modest lift, not 0.95.
+- Evidence: Luna n=1000 parse 0.972 recall 0.373 HIGH 0.388 precision
+  0.344 citation 0.0, 370 PASS / 602 FLAG / 28 unparsed, one timeout.
+  8B base ap-BKUHnlVNgv3MWSfc8U045y parse 0.973 recall 0.098 HIGH 0.115
+  precision 0.278 citation 0.0. SFT ap-qbhWMNFe3CzjiMSGyykf3D recall 0.163.
+- Alternatives rejected: (a) DeepSeek vision row — API is text-only;
+  (b) report val base 0.038 as the bench number.
