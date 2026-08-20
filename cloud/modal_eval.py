@@ -3,6 +3,8 @@
 Run:
   modal run cloud/modal_eval.py --data forge/data/val.jsonl
   modal run cloud/modal_eval.py --data forge/data/val.jsonl --adapter /checkpoints/sft-vl/final
+  modal run --detach cloud/modal_eval.py --data forge/data/benchmark.jsonl \
+      --adapter /checkpoints/sft-vl/final --name sft-vl-bench777
 """
 
 from __future__ import annotations
@@ -33,9 +35,10 @@ hf_cache = modal.Volume.from_name("suture-hf-cache", create_if_missing=True)
     image=image,
     gpu="L4",
     volumes={"/checkpoints": vol, "/root/.cache/huggingface": hf_cache},
-    timeout=60 * 60,
+    timeout=60 * 60 * 6,
 )
-def eval_parse(data: bytes, adapter: str = "/checkpoints/sft-vl/final") -> str:
+def eval_parse(data: bytes, adapter: str = "/checkpoints/sft-vl/final",
+               name: str = "eval") -> str:
     import tempfile
     from suture_model.adapter_infer import AdapterProvider
     from suture_model.benchmark_eval import run_benchmark
@@ -43,17 +46,20 @@ def eval_parse(data: bytes, adapter: str = "/checkpoints/sft-vl/final") -> str:
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
         f.write(data.decode("utf-8"))
         tmp = Path(f.name)
-    out = Path("/tmp/suture-eval.jsonl")
+    out = Path("/checkpoints/eval") / f"{name}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
     result = run_benchmark(tmp, AdapterProvider(adapter=adapter), 1, out)
+    vol.commit()
     return json.dumps(result)
 
 
 @app.local_entrypoint()
 def main(data: str = "forge/data/val.jsonl",
-         adapter: str = "/checkpoints/sft-vl/final") -> None:
+         adapter: str = "/checkpoints/sft-vl/final",
+         name: str = "eval") -> None:
     path = Path(data)
     blob = path.read_bytes() if path.exists() else b""
     if not blob:
         raise FileNotFoundError(data)
-    print(f"eval adapter={adapter} data={data}")
-    print(eval_parse.remote(blob, adapter))
+    print(f"eval adapter={adapter} data={data} name={name}")
+    print(eval_parse.remote(blob, adapter, name))
