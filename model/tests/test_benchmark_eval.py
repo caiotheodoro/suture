@@ -83,3 +83,70 @@ def test_load_done_ids_skips_blank_lines(tmp_path: Path):
         json.dumps({"task_id": "a"}) + "\n\n" + json.dumps({"task_id": "b"}) + "\n"
     )
     assert _load_done_ids(out) == {"a", "b"}
+
+
+
+def test_complete_chat_sends_two_image_urls(monkeypatch):
+    from suture_model.benchmark_eval import complete_chat
+
+    captured = {}
+
+    def fake_post(url, headers, body):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["body"] = body
+        return {"choices": [{"message": {"content": '{"verdict":"PASS","discrepancies":[]}'}}]}
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    out = complete_chat(
+        "gpt-5.6-luna", "sys", "user", "Yg==", "cA==", post=fake_post)
+    assert out.startswith("{")
+    assert captured["url"] == "https://api.openai.com/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer sk-test"
+    user = captured["body"]["messages"][1]["content"]
+    kinds = [p["type"] for p in user]
+    assert kinds.count("image_url") == 2
+    assert user[0]["type"] == "image_url"
+    assert user[1]["type"] == "image_url"
+    assert user[2]["type"] == "text"
+    assert "temperature" not in captured["body"]
+
+
+def test_complete_chat_sets_temperature_zero_off_gpt5(monkeypatch):
+    from suture_model.benchmark_eval import complete_chat
+
+    captured = {}
+
+    def fake_post(url, headers, body):
+        captured["body"] = body
+        return {"choices": [{"message": {"content": "{}"}}]}
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    complete_chat("gpt-4o", "s", "u", "YQ==", "Yg==", post=fake_post)
+    assert captured["body"]["temperature"] == 0
+
+
+def test_make_provider_gpt56_luna():
+    from suture_model.benchmark_eval import OpenAIProvider, make_provider
+    p = make_provider("gpt-5.6-luna")
+    assert isinstance(p, OpenAIProvider)
+    assert p.model == "gpt-5.6-luna"
+
+
+def test_provider_error_still_emits_unparsed_row(tmp_path: Path):
+    class Boom:
+        name = "boom"
+
+        def complete(self, system, user, image_binder_b64, image_policy_b64):
+            raise RuntimeError("HTTP 429")
+
+    t = task(random.Random(7), seed=7, n_discrepancies=1)
+    tasks_file = tmp_path / "tasks.jsonl"
+    _write_tasks(tasks_file, t)
+    out = tmp_path / "results.jsonl"
+    res = run_benchmark(tasks_file, Boom(), 1, out)
+    assert res["scored_now"] == 1
+    row = json.loads(out.read_text().splitlines()[0])
+    assert row["score"]["parsed"] == 0.0

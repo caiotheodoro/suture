@@ -54,11 +54,97 @@ _PROVIDERS: dict[str, type] = {
 }
 
 
+def _default_post(url: str, headers: dict, body: dict) -> dict:
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", **headers},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"{url} HTTP {e.code}: {e.read().decode()[:800]}") from e
+
+
+def complete_chat(model: str, system: str, user: str,
+                  binder_b64: str, policy_b64: str, post=None) -> str:
+    """OpenAI-compat /chat/completions with binder then policy PNGs."""
+    import os
+    base = (os.environ.get("OPENAI_BASE_URL")
+            or os.environ.get("SUTURE_LLM_BASE_URL") or "").rstrip("/")
+    key = (os.environ.get("OPENAI_API_KEY")
+           or os.environ.get("SUTURE_LLM_API_KEY") or "")
+    if not base:
+        raise NotImplementedError("set OPENAI_BASE_URL for a real provider")
+
+    def part(b64: str) -> dict:
+        return {"type": "image_url",
+                "image_url": {"url": f"data:image/png;base64,{b64}"}}
+
+    body = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": [
+                part(binder_b64),
+                part(policy_b64),
+                {"type": "text", "text": user},
+            ]},
+        ],
+    }
+    if not model.startswith("gpt-5"):
+        body["temperature"] = 0
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    url = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+    data = (post or _default_post)(url, headers, body)
+    content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    if isinstance(content, list):
+        content = "".join(
+            (p.get("text") or "") for p in content if isinstance(p, dict))
+    return content if isinstance(content, str) else str(content)
+
+
+def _thumb_png_b64(b64: str) -> str:
+    from io import BytesIO
+    from PIL import Image
+    from .train_config import IMAGE_MAX_SIDE
+    try:
+        img = Image.open(BytesIO(base64.b64decode(b64))).convert("RGB")
+    except Exception:
+        return b64
+    img.thumbnail((IMAGE_MAX_SIDE, IMAGE_MAX_SIDE))
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+class OpenAIProvider:
+    """Hosted vision chat. Binder image first, policy second."""
+
+    def __init__(self, model: str = "gpt-5.6-luna"):
+        self.model = model
+        self.name = model
+
+    def complete(self, system: str, user: str, image_binder_b64: str,
+                 image_policy_b64: str) -> str:
+        return complete_chat(
+            self.model, system, user,
+            _thumb_png_b64(image_binder_b64),
+            _thumb_png_b64(image_policy_b64),
+        )
+
+
 def make_provider(name: str) -> Provider:
     cls = _PROVIDERS.get(name)
-    if cls is None:
-        raise KeyError(f"unknown provider {name!r}; have {sorted(_PROVIDERS)}")
-    return cls()
+    if cls is not None:
+        return cls()
+    if name == "openai" or name.startswith("gpt-"):
+        return OpenAIProvider("gpt-5.6-luna" if name == "openai" else name)
+    raise KeyError(f"unknown provider {name!r}; have {sorted(_PROVIDERS)}")
 
 
 def _b64(img_bytes: bytes) -> str:
@@ -84,7 +170,7 @@ def _predict_raw(task, provider: Provider) -> str:
 
 
 def run_benchmark(tasks_jsonl: Path, provider: str | Provider,
-                  concurrency: int, out: Path) -> dict:
+                  concurrency: int, out: Path, limit: int = 0) -> dict:
     """Score remaining tasks, appending each row as it completes (resumable)."""
     from suture_forge.schema import Task
     from suture_forge.score import score_predictions, summarize
@@ -95,6 +181,8 @@ def run_benchmark(tasks_jsonl: Path, provider: str | Provider,
     tasks = [Task.model_validate_json(ln) for ln in
              tasks_jsonl.read_text().splitlines() if ln.strip()]
     remaining = [t for t in tasks if t.task_id not in _load_done_ids(out)]
+    if limit:
+        remaining = remaining[:limit]
     out.parent.mkdir(parents=True, exist_ok=True)
 
     lock = threading.Lock()
@@ -108,7 +196,11 @@ def run_benchmark(tasks_jsonl: Path, provider: str | Provider,
             scored += 1
 
     def score_one(t) -> None:
-        raw = _predict_raw(t, provider_obj)
+        try:
+            raw = _predict_raw(t, provider_obj)
+        except Exception as exc:
+            _log.warning("provider failed %s: %s", t.task_id, exc)
+            raw = ""
         parsed = parse(raw)
         emit({
             "task_id": t.task_id,
@@ -148,9 +240,10 @@ def main() -> None:
     ap.add_argument("--out", default="results.jsonl")
     ap.add_argument("--provider", default="mock")
     ap.add_argument("--concurrency", type=int, default=8)
+    ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
     run_benchmark(Path(args.tasks_file), args.provider, args.concurrency,
-                  Path(args.out))
+                  Path(args.out), limit=args.limit)
 
 
 if __name__ == "__main__":
