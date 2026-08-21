@@ -71,7 +71,8 @@ def _default_post(url: str, headers: dict, body: dict) -> dict:
 
 
 def complete_chat(model: str, system: str, user: str,
-                  binder_b64: str, policy_b64: str, post=None) -> str:
+                  binder_b64: str, policy_b64: str, post=None,
+                  response_format: dict | None = None) -> str:
     """OpenAI-compat /chat/completions with binder then policy PNGs."""
     import os
     base = (os.environ.get("OPENAI_BASE_URL")
@@ -96,6 +97,8 @@ def complete_chat(model: str, system: str, user: str,
             ]},
         ],
     }
+    if response_format:
+        body["response_format"] = response_format
     if not model.startswith("gpt-5"):
         body["temperature"] = 0
     headers = {"Authorization": f"Bearer {key}"} if key else {}
@@ -108,15 +111,18 @@ def complete_chat(model: str, system: str, user: str,
     return content if isinstance(content, str) else str(content)
 
 
-def _thumb_png_b64(b64: str) -> str:
+def _thumb_png_b64(b64: str, max_side: int | None = None) -> str:
     from io import BytesIO
     from PIL import Image
     from .train_config import IMAGE_MAX_SIDE
+    side = IMAGE_MAX_SIDE if max_side is None else max_side
+    if not side:
+        return b64
     try:
         img = Image.open(BytesIO(base64.b64decode(b64))).convert("RGB")
     except Exception:
         return b64
-    img.thumbnail((IMAGE_MAX_SIDE, IMAGE_MAX_SIDE))
+    img.thumbnail((side, side))
     buf = BytesIO()
     img.save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode()
@@ -125,16 +131,24 @@ def _thumb_png_b64(b64: str) -> str:
 class OpenAIProvider:
     """Hosted vision chat. Binder image first, policy second."""
 
-    def __init__(self, model: str = "gpt-5.6-luna"):
+    def __init__(self, model: str = "gpt-5.6-luna", max_side: int | None = None,
+                 json_schema: bool = False):
         self.model = model
         self.name = model
+        self.max_side = max_side
+        self.json_schema = json_schema
 
     def complete(self, system: str, user: str, image_binder_b64: str,
                  image_policy_b64: str) -> str:
+        fmt = None
+        if self.json_schema:
+            from .distill import verdict_json_schema
+            fmt = verdict_json_schema()
         return complete_chat(
             self.model, system, user,
-            _thumb_png_b64(image_binder_b64),
-            _thumb_png_b64(image_policy_b64),
+            _thumb_png_b64(image_binder_b64, max_side=self.max_side),
+            _thumb_png_b64(image_policy_b64, max_side=self.max_side),
+            response_format=fmt,
         )
 
 
@@ -241,8 +255,17 @@ def main() -> None:
     ap.add_argument("--provider", default="mock")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--max-side", type=int, default=-1,
+                    help="PNG thumb side; 0 = native; omit = 384")
+    ap.add_argument("--json-schema", action="store_true")
     args = ap.parse_args()
-    run_benchmark(Path(args.tasks_file), args.provider, args.concurrency,
+    provider: str | object = args.provider
+    if args.max_side >= 0 or args.json_schema:
+        _OA = OpenAIProvider
+        side = None if args.max_side < 0 else args.max_side
+        name = "gpt-5.6-luna" if args.provider in ("openai", "gpt-5.6-luna") else args.provider
+        provider = _OA(name, max_side=side, json_schema=args.json_schema)
+    run_benchmark(Path(args.tasks_file), provider, args.concurrency,
                   Path(args.out), limit=args.limit)
 
 

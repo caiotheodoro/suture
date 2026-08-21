@@ -39,9 +39,12 @@ class AdapterProvider:
 
     name = "adapter"
 
-    def __init__(self, adapter: str, model: str = ""):
+    def __init__(self, adapter: str, model: str = "",
+                 do_sample: bool = False, temperature: float = 0.7):
         self.adapter = adapter
         self.model_id = resolve_model_id(model or None)
+        self.do_sample = do_sample
+        self.temperature = temperature
         self._model = None
         self._processor = None
 
@@ -99,9 +102,11 @@ class AdapterProvider:
                  for k, v in inputs.items()}
         prompt_len = moved["input_ids"].shape[-1]
         with torch.inference_mode():
-            out = self._model.generate(
-                **moved, max_new_tokens=EVAL_MAX_NEW_TOKENS, do_sample=False,
-            )
+            gen_kw = dict(max_new_tokens=EVAL_MAX_NEW_TOKENS,
+                          do_sample=self.do_sample)
+            if self.do_sample:
+                gen_kw["temperature"] = self.temperature
+            out = self._model.generate(**moved, **gen_kw)
         new_tokens = out[0][prompt_len:]
         tok = getattr(self._processor, "tokenizer", self._processor)
         decode = getattr(self._processor, "decode", None) or tok.decode

@@ -150,3 +150,42 @@ def test_provider_error_still_emits_unparsed_row(tmp_path: Path):
     assert res["scored_now"] == 1
     row = json.loads(out.read_text().splitlines()[0])
     assert row["score"]["parsed"] == 0.0
+
+
+
+def test_complete_chat_json_schema_locks_type_enum(monkeypatch):
+    from suture_model.benchmark_eval import complete_chat
+    from suture_model.distill import verdict_json_schema
+    from suture_model.schema import DISCREPANCY_TYPE_IDS
+
+    captured = {}
+
+    def fake_post(url, headers, body):
+        captured["body"] = body
+        return {"choices": [{"message": {"content": "{\"verdict\":\"PASS\",\"discrepancies\":[]}"}}]}
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    complete_chat("gpt-5.6-luna", "s", "u", "YQ==", "Yg==", post=fake_post,
+                  response_format=verdict_json_schema())
+    rf = captured["body"]["response_format"]
+    assert rf["type"] == "json_schema"
+    enum = rf["json_schema"]["schema"]["properties"]["discrepancies"]["items"]["properties"]["type"]["enum"]
+    assert enum == list(DISCREPANCY_TYPE_IDS)
+
+
+def test_thumb_max_side_zero_keeps_native_png():
+    import base64
+    from suture_forge.generate import render_doc, task as gen
+    from suture_model.benchmark_eval import _thumb_png_b64
+    from PIL import Image
+    from io import BytesIO
+
+    t = gen(random.Random(4), seed=4, n_discrepancies=0)
+    raw = render_doc(t.binder, "BINDER", t.difficulty, t.task_id)
+    b64 = base64.b64encode(raw).decode()
+    native = Image.open(BytesIO(raw))
+    out = _thumb_png_b64(b64, max_side=0)
+    got = Image.open(BytesIO(base64.b64decode(out)))
+    assert got.size == native.size
+    assert max(native.size) > 384
