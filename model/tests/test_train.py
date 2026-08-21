@@ -144,3 +144,22 @@ def test_trainer_kwargs_keep_image_columns():
     kw = trainer_kwargs(smoke=False)
     assert kw["remove_unused_columns"] is False
     assert trainer_kwargs(smoke=True)["remove_unused_columns"] is False
+
+
+
+def test_make_dataset_native_side_skips_thumb(task_file: Path):
+    recs = records_from_tasks(task_file, max_tasks=1)
+    rows = make_dataset(recs, image_max_side=0)
+    for img in rows[0]["images"]:
+        assert max(img.size) > 384
+
+
+def test_attach_tokenizer_tokens_copies_pad():
+    from types import SimpleNamespace
+    from suture_model.train import attach_tokenizer_tokens
+    tok = SimpleNamespace(pad_token="<pad>", eos_token="</s>",
+                          pad_token_id=0, eos_token_id=1)
+    proc = SimpleNamespace(tokenizer=tok)
+    attach_tokenizer_tokens(proc)
+    assert proc.pad_token == "<pad>"
+    assert proc.eos_token == "</s>"

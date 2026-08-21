@@ -26,6 +26,20 @@ from .train_config import (
 
 _log = logging.getLogger(__name__)
 
+def attach_tokenizer_tokens(processor):
+    """TRL 0.17 reads processing_class.pad_token; Qwen3VLProcessor has none."""
+    tok = getattr(processor, "tokenizer", processor)
+    for attr in ("pad_token", "eos_token", "pad_token_id", "eos_token_id"):
+        if getattr(processor, attr, None) is None:
+            val = getattr(tok, attr, None)
+            if val is not None:
+                try:
+                    setattr(processor, attr, val)
+                except (AttributeError, TypeError):
+                    pass
+    return processor
+
+
 
 def records_from_tasks(tasks_file: Path, max_tasks: int | None = None,
                        *, require_sha: bool = True) -> list[dict]:
@@ -118,7 +132,7 @@ def _load_vl_model(model_id: str, bnb):
 def train(smoke: bool = False, epochs: int = 2,
           data: str = "forge/data/train.jsonl", out: str = "/checkpoints/sft",
           resume: str = "", max_tasks: int | None = None,
-          model: str = "") -> str:
+          model: str = "", image_max_side: int | None = None) -> str:
     """QLoRA SFT on the forge dataset. Returns the adapter path.
 
     Heavy imports are lazy so `python -m suture_model.train --help` and
@@ -130,7 +144,10 @@ def train(smoke: bool = False, epochs: int = 2,
     if not records:
         raise ValueError("no training records (data file missing or all "
                          "sha256 checks failed)")
-    side = SMOKE_IMAGE_MAX_SIDE if smoke else IMAGE_MAX_SIDE
+    if image_max_side is not None:
+        side = image_max_side
+    else:
+        side = SMOKE_IMAGE_MAX_SIDE if smoke else IMAGE_MAX_SIDE
     rows = make_dataset(records, image_max_side=side)
     _log.info("built %d records from %s", len(records), data)
 
@@ -142,6 +159,7 @@ def train(smoke: bool = False, epochs: int = 2,
     model_id = resolve_model_id(model or None)
     _log.info("backbone %s", model_id)
     processor = AutoProcessor.from_pretrained(model_id, trust_remote_code=True)
+    attach_tokenizer_tokens(processor)
     dataset = Dataset.from_list(rows)
 
     bnb = BitsAndBytesConfig(
@@ -199,15 +217,18 @@ def parse_args(argv: list[str] | None = None):
     ap.add_argument("--max-tasks", type=int, default=None)
     ap.add_argument("--model", default="",
                     help="HF id (default: Qwen/Qwen3-VL-8B-Instruct)")
+    ap.add_argument("--image-max-side", type=int, default=-1,
+                    help="PNG thumb; 0 = native 640; omit = 384")
     return ap.parse_args(argv)
 
 
 def main() -> None:
     args = parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    side = None if args.image_max_side < 0 else args.image_max_side
     result = train(smoke=args.smoke, epochs=args.epochs, data=args.data,
                    out=args.out, resume=args.resume, max_tasks=args.max_tasks,
-                   model=args.model)
+                   model=args.model, image_max_side=side)
     print(result)
 
 
