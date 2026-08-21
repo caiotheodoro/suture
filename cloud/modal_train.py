@@ -49,7 +49,7 @@ def _synthetic_tasks(n: int = 4) -> list[dict]:
 )
 def train(data: bytes, smoke: bool = False, epochs: int = 2,
           resume: str = "", out: str = "/checkpoints/sft",
-          model: str = "") -> str:
+          model: str = "", image_max_side: int = -1) -> str:
     """QLoRA SFT. load_in_4bit always. Default backbone is 8B Instruct VL."""
     import tempfile
     from suture_model.train import train as sft
@@ -67,11 +67,13 @@ def train(data: bytes, smoke: bool = False, epochs: int = 2,
             f.write(json.dumps(t) + "\n")
         tmp = Path(f.name)
     try:
+        side = None if image_max_side < 0 else image_max_side
         result = sft(
             smoke=smoke, epochs=epochs, data=str(tmp),
             out=out, resume=resume,
             max_tasks=(4 if smoke else None),
             model=model,
+            image_max_side=side,
         )
     finally:
         tmp.unlink(missing_ok=True)
@@ -84,12 +86,15 @@ def train(data: bytes, smoke: bool = False, epochs: int = 2,
 def main(smoke: bool = False, epochs: int = 2,
          data: str = "forge/data/train.jsonl", resume: str = "",
          out: str = "/checkpoints/sft",
-         model: str = "") -> None:
+         model: str = "", image_max_side: int = -1) -> None:
     path = Path(data)
     blob = path.read_bytes() if path.exists() else b""
     if not blob:
         print(f"WARN: {data} missing (jsonl is gitignored) — "
               "Modal will synthesize a few tasks")
     print(f"launching L4 train(smoke={smoke}, epochs={epochs}, data={data}, model={model or 'default-8B'})")
-    print(train.remote(blob, smoke=smoke, epochs=epochs, resume=resume, out=out,
-                       model=model))
+    call = train.spawn(blob, smoke=smoke, epochs=epochs, resume=resume, out=out,
+                       model=model, image_max_side=image_max_side)
+    print(f"spawned {call.object_id}")
+    if smoke:
+        print(call.get())
