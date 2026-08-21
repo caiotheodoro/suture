@@ -138,10 +138,11 @@ def rlvr_records_from_bytes(data: bytes) -> list[dict]:
     return records
 
 
-def grpo_kwargs(smoke: bool, iters: int = 200, group_size: int = 2) -> dict:
+def grpo_kwargs(smoke: bool, iters: int = 200, group_size: int = 2,
+                dynamic_sampling: bool = False) -> dict:
     """Dr. GRPO + DAPO decoupled clip. Batch size must divide by G."""
     g = 2 if smoke else group_size
-    return {
+    out = {
         "load_in_4bit": True,
         "loss_type": "dr_grpo",
         "epsilon": 0.2,
@@ -159,6 +160,9 @@ def grpo_kwargs(smoke: bool, iters: int = 200, group_size: int = 2) -> dict:
         "remove_unused_columns": False,
         "mask_truncated_completions": True,
     }
+    if dynamic_sampling:
+        out["use_dynamic_sampling"] = True
+    return out
 
 
 def grpo_trainer_kwargs(kw: dict, accepted: set[str]) -> dict:

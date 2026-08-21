@@ -37,12 +37,14 @@ hf_cache = modal.Volume.from_name("suture-hf-cache", create_if_missing=True)
 def rlvr(data: bytes, smoke: bool = False,
          adapter: str = "/checkpoints/sft-vl/final",
          iters: int = 50, group_size: int = 2,
-         save_name: str = "rlvr-final") -> str:
+         save_name: str = "rlvr-final",
+         dynamic_sampling: bool = False) -> str:
     from suture_model.rlvr_train import run_grpo
     out = run_grpo(
         data, smoke=smoke, adapter=adapter, iters=iters,
         group_size=group_size, checkpoint_dir="/checkpoints",
         save_name=("rlvr-smoke" if smoke else save_name),
+        dynamic_sampling=dynamic_sampling,
     )
     vol.commit()
     hf_cache.commit()
@@ -53,9 +55,15 @@ def rlvr(data: bytes, smoke: bool = False,
 def main(smoke: bool = False, data: str = "forge/data/train.jsonl",
          adapter: str = "/checkpoints/sft-vl/final",
          iters: int = 50, group_size: int = 2,
-         save_name: str = "rlvr-final") -> None:
+         save_name: str = "rlvr-final", gpu: str = "L4",
+         dynamic_sampling: bool = False) -> None:
     path = Path(data)
     blob = path.read_bytes() if path.exists() else b""
-    print(f"GRPO smoke={smoke} adapter={adapter} data={data}")
-    print(rlvr.remote(blob, smoke=smoke, adapter=adapter, iters=iters,
-                      group_size=group_size, save_name=save_name))
+    print(f"GRPO smoke={smoke} adapter={adapter} data={data} gpu={gpu} G={group_size}")
+    fn = rlvr.with_options(gpu=gpu) if gpu != "L4" else rlvr
+    call = fn.spawn(blob, smoke=smoke, adapter=adapter, iters=iters,
+                    group_size=group_size, save_name=save_name,
+                    dynamic_sampling=dynamic_sampling)
+    print(f"spawned {call.object_id}")
+    if smoke:
+        print(call.get())

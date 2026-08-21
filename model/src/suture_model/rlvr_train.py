@@ -6,12 +6,16 @@ import argparse
 from pathlib import Path
 
 from .train_config import (
-    SMOKE_IMAGE_MAX_SIDE, grpo_kwargs, grpo_trainer_kwargs,
+    IMAGE_MAX_SIDE, SMOKE_IMAGE_MAX_SIDE, grpo_kwargs, grpo_trainer_kwargs,
     resolve_model_id, rlvr_records_from_bytes, rlvr_save_dir,
 )
 
 
-def _with_pil_images(records: list[dict]) -> list[dict]:
+def rlvr_image_side(smoke: bool) -> int:
+    return SMOKE_IMAGE_MAX_SIDE if smoke else IMAGE_MAX_SIDE
+
+
+def _with_pil_images(records: list[dict], max_side: int) -> list[dict]:
     import base64
     from io import BytesIO
     from PIL import Image
@@ -26,7 +30,8 @@ def _with_pil_images(records: list[dict]) -> list[dict]:
                 img = Image.open(BytesIO(base64.b64decode(item))).convert("RGB")
             else:
                 img = item
-            img.thumbnail((SMOKE_IMAGE_MAX_SIDE, SMOKE_IMAGE_MAX_SIDE))
+            if max_side and max(img.size) > max_side:
+                img.thumbnail((max_side, max_side))
             pil.append(img)
         rec["images"] = pil
         rec.setdefault("chat_template_kwargs", {"enable_thinking": False})
@@ -39,7 +44,8 @@ def run_grpo(data: bytes, smoke: bool = False,
              iters: int = 200, group_size: int = 2,
              checkpoint_dir: str = "/checkpoints",
              save_name: str = "rlvr-final",
-             model: str = "") -> str:
+             model: str = "",
+             dynamic_sampling: bool = False) -> str:
     from datasets import Dataset
     from peft import LoraConfig, PeftModel, get_peft_model
     from transformers import AutoProcessor, BitsAndBytesConfig
@@ -48,11 +54,12 @@ def run_grpo(data: bytes, smoke: bool = False,
     from .rlvr_reward import oracle_reward_func
     from .train import _load_vl_model
 
-    kw = grpo_kwargs(smoke=smoke, iters=iters, group_size=group_size)
+    kw = grpo_kwargs(smoke=smoke, iters=iters, group_size=group_size,
+                    dynamic_sampling=dynamic_sampling)
     records = rlvr_records_from_bytes(data)
     if smoke:
         records = (records[:4] * 4)[:4]
-    records = _with_pil_images(records)
+    records = _with_pil_images(records, rlvr_image_side(smoke))
     out_dir = str(Path(checkpoint_dir) / "rlvr")
     final_dir = rlvr_save_dir(checkpoint_dir, save_name)
     model_id = resolve_model_id(model or None)
@@ -120,6 +127,7 @@ def main() -> None:
     ap.add_argument("--adapter", default="/checkpoints/sft-vl/final")
     ap.add_argument("--iters", type=int, default=200)
     ap.add_argument("--group-size", type=int, default=2)
+    ap.add_argument("--dynamic-sampling", action="store_true")
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--checkpoint-dir", default="/checkpoints")
     ap.add_argument("--save-name", default="rlvr-final")
@@ -128,7 +136,8 @@ def main() -> None:
     print(run_grpo(blob, smoke=args.smoke, adapter=args.adapter,
                    iters=args.iters, group_size=args.group_size,
                    checkpoint_dir=args.checkpoint_dir,
-                   save_name=args.save_name))
+                   save_name=args.save_name,
+                   dynamic_sampling=args.dynamic_sampling))
 
 
 if __name__ == "__main__":
