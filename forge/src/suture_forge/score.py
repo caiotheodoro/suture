@@ -94,3 +94,58 @@ def class_recall(expected: list[Verdict], predicted: list[Verdict | None],
             if p is not None and cls in types_of(p):
                 caught += 1
     return caught / denom if denom else 1.0
+
+
+
+def class_precision(expected: list[Verdict], predicted: list[Verdict | None],
+                    cls: DiscrepancyType) -> float:
+    denom = caught = 0
+    for e, p in zip(expected, predicted):
+        if p is not None and cls in types_of(p):
+            denom += 1
+            if cls in types_of(e):
+                caught += 1
+    return caught / denom if denom else 1.0
+
+
+def per_class_report(expected: list[Verdict], predicted: list[Verdict | None]
+                     ) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for cls in DiscrepancyType:
+        gold_n = sum(1 for e in expected if cls in types_of(e))
+        pred_n = sum(1 for p in predicted
+                     if p is not None and cls in types_of(p))
+        fp = sum(1 for e, p in zip(expected, predicted)
+                 if p is not None and cls in types_of(p) and cls not in types_of(e))
+        out[cls.value] = {
+            "gold_n": gold_n,
+            "pred_n": pred_n,
+            "fp": fp,
+            "recall": class_recall(expected, predicted, cls),
+            "precision": class_precision(expected, predicted, cls),
+        }
+    return out
+
+
+def predicted_from_eval_row(row: dict) -> Verdict | None:
+    """Eval JSONL `predicted` dict -> forge Verdict. Unknown types dropped."""
+    obj = row.get("predicted")
+    if not obj:
+        return None
+    from .schema import Discrepancy, Severity, Verdict as V
+    discs = []
+    for d in obj.get("discrepancies") or []:
+        try:
+            discs.append(Discrepancy(
+                type=DiscrepancyType(d["type"]),
+                severity=Severity(d["severity"]),
+                field=d.get("field") or "",
+                underwriting_value=d.get("underwriting_value") or "",
+                policy_value=d.get("policy_value") or "",
+                citation=d.get("citation") or "",
+                correction=d.get("correction") or "",
+            ))
+        except (KeyError, ValueError):
+            continue
+    verdict = obj.get("verdict") if obj.get("verdict") in ("PASS", "FLAG") else "FLAG"
+    return V(verdict=verdict, discrepancies=discs)

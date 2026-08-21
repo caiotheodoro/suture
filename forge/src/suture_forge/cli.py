@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import random
 
@@ -119,6 +120,29 @@ def leakprobe(train: str, eval_file: str) -> None:
     click.echo(f"clean: {clean['n_leaked']}/{clean['n_eval']}  leaked: {leaked['n_leaked']}/{leaked['n_eval']}")
     if clean["n_leaked"] != 0 or leaked["n_leaked"] < 10:
         raise SystemExit("contamination monitor failed the ROC check")
+
+
+@cli.command("class-report")
+@click.option("--gold", required=True, help="Forge Task JSONL")
+@click.option("--pred", required=True, help="Eval JSONL with task_id + predicted")
+def class_report(gold: str, pred: str) -> None:
+    """Per-class recall/precision vs gold. Never trains; diagnosis only."""
+    from .score import per_class_report, predicted_from_eval_row
+
+    gold_tasks = _load(gold)
+    by_id = {}
+    with open(pred) as f:
+        for line in f:
+            if line.strip():
+                row = json.loads(line)
+                by_id[row["task_id"]] = predicted_from_eval_row(row)
+    expected = [t.expected for t in gold_tasks if t.task_id in by_id]
+    predicted = [by_id[t.task_id] for t in gold_tasks if t.task_id in by_id]
+    table = per_class_report(expected, predicted)
+    click.echo(f"{'type':22} {'gold':>5} {'pred':>5} {'fp':>5} {'rec':>6} {'prec':>6}")
+    for name, row in table.items():
+        click.echo(f"{name:22} {row['gold_n']:5d} {row['pred_n']:5d} "
+                   f"{row['fp']:5d} {row['recall']:6.3f} {row['precision']:6.3f}")
 
 
 if __name__ == "__main__":

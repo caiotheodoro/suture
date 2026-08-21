@@ -16,7 +16,13 @@ from suture_forge.schema import (
     Task,
     Verdict,
 )
-from suture_forge.score import score_predictions, summarize
+from suture_forge.score import (
+    class_precision,
+    class_recall,
+    per_class_report,
+    score_predictions,
+    summarize,
+)
 from suture_forge.verify import verify
 
 
@@ -309,3 +315,56 @@ def test_split_keeps_singletons_in_train(tmp_path: Path):
     train_n = (tmp_path / "train.jsonl").read_text().count("\n")
     val_n = (tmp_path / "val.jsonl").read_text().count("\n")
     assert train_n >= val_n
+
+
+def test_class_recall_and_precision_split_missing_vs_extra():
+    gold = [
+        Verdict(verdict="FLAG", discrepancies=[_disc(DiscrepancyType.LIMIT_LOWER)]),
+        Verdict(verdict="FLAG", discrepancies=[_disc(DiscrepancyType.PREMIUM_MISMATCH)]),
+        Verdict(verdict="PASS", discrepancies=[]),
+    ]
+    pred = [
+        Verdict(verdict="FLAG", discrepancies=[_disc(DiscrepancyType.LIMIT_LOWER)]),
+        Verdict(verdict="FLAG", discrepancies=[_disc(DiscrepancyType.FORM_ADDED)]),
+        Verdict(verdict="FLAG", discrepancies=[_disc(DiscrepancyType.FORM_ADDED)]),
+    ]
+    assert class_recall(gold, pred, DiscrepancyType.LIMIT_LOWER) == 1.0
+    assert class_recall(gold, pred, DiscrepancyType.PREMIUM_MISMATCH) == 0.0
+    assert class_precision(gold, pred, DiscrepancyType.LIMIT_LOWER) == 1.0
+    assert class_precision(gold, pred, DiscrepancyType.FORM_ADDED) == 0.0
+    table = per_class_report(gold, pred)
+    assert table["PREMIUM_MISMATCH"]["gold_n"] == 1
+    assert table["PREMIUM_MISMATCH"]["recall"] == 0.0
+    assert table["FORM_ADDED"]["fp"] == 2
+    assert table["FORM_ADDED"]["pred_n"] == 2
+    assert table["LIMIT_LOWER"]["fp"] == 0
+
+
+def test_class_report_cli_joins_gold_and_eval(tmp_path: Path):
+    from click.testing import CliRunner
+    from suture_forge.cli import cli
+
+    gold_t = generate.task(random.Random(9), seed=9, n_discrepancies=1)
+    gold_path = tmp_path / "gold.jsonl"
+    gold_path.write_text(gold_t.model_dump_json() + "\n")
+    eval_path = tmp_path / "eval.jsonl"
+    eval_path.write_text(json.dumps({
+        "task_id": gold_t.task_id,
+        "predicted": {
+            "verdict": "FLAG",
+            "discrepancies": [{
+                "type": gold_t.expected.discrepancies[0].type.value,
+                "severity": gold_t.expected.discrepancies[0].severity.value,
+                "field": "",
+                "underwriting_value": "",
+                "policy_value": "",
+                "citation": "",
+                "correction": "",
+            }],
+        },
+    }) + "\n")
+    runner = CliRunner()
+    res = runner.invoke(cli, ["class-report", "--gold", str(gold_path),
+                              "--pred", str(eval_path)])
+    assert res.exit_code == 0, res.output
+    assert gold_t.expected.discrepancies[0].type.value in res.output
