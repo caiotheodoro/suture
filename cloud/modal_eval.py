@@ -2,9 +2,9 @@
 
 Run:
   modal run cloud/modal_eval.py --data forge/data/val.jsonl
-  modal run cloud/modal_eval.py --data forge/data/val.jsonl --adapter /checkpoints/sft-vl/final
+  modal run cloud/modal_eval.py --data forge/data/val.jsonl --adapter /checkpoints/sft-restem/final
   modal run --detach cloud/modal_eval.py --data forge/data/benchmark.jsonl \
-      --adapter /checkpoints/sft-vl/final --name sft-vl-bench777
+      --adapter /checkpoints/sft-restem/final --name sft-restem-bench777
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ hf_cache = modal.Volume.from_name("suture-hf-cache", create_if_missing=True)
     volumes={"/checkpoints": vol, "/root/.cache/huggingface": hf_cache},
     timeout=60 * 60 * 6,
 )
-def eval_parse(data: bytes, adapter: str = "/checkpoints/sft-vl/final",
+def eval_parse(data: bytes, adapter: str = "/checkpoints/sft-restem/final",
                name: str = "eval") -> str:
     import tempfile
     from suture_model.adapter_infer import AdapterProvider
@@ -55,11 +55,12 @@ def eval_parse(data: bytes, adapter: str = "/checkpoints/sft-vl/final",
 
 @app.local_entrypoint()
 def main(data: str = "forge/data/val.jsonl",
-         adapter: str = "/checkpoints/sft-vl/final",
+         adapter: str = "/checkpoints/sft-restem/final",
          name: str = "eval") -> None:
     path = Path(data)
     blob = path.read_bytes() if path.exists() else b""
     if not blob:
         raise FileNotFoundError(data)
     print(f"eval adapter={adapter} data={data} name={name}")
-    print(eval_parse.remote(blob, adapter, name))
+    call = eval_parse.spawn(blob, adapter, name)
+    print(f"spawned {call.object_id}")

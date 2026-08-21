@@ -6,59 +6,285 @@ discrepancy report (policy-issuance QC). Specs: `README.md` (atomic spec),
 `CONTRACTS.md` (fixed benchmark contracts), `docs/methodology.md` (shared
 recipe across specula, suture, plumb, habeas).
 
+Two PNGs go in (binder page, policy page). JSON comes out:
+`PASS|FLAG` + `{type, severity, field, underwriting_value, policy_value,
+citation, correction}` over the 13 CONTRACTS classes. The oracle is
+`suture_forge.verify`, not an LLM judge.
+
 ## Repo map
 
 ```
 forge/    suture_forge: seeded binder/policy generator + diff verifier-as-
-          oracle + contamination monitor + CLI (pilot/split/leakprobe/benchmark)
-model/    suture_model: dataset builder, train entry, benchmark eval,
-          schema.py = model-output contract + parser + SYSTEM_PROMPT
-cloud/    Modal app (L4 24GB, QLoRA) + Dockerfile + GCP spot script
+          oracle + contamination monitor + CLI (pilot/split/leakprobe/
+          benchmark/class-report)
+model/    suture_model: dataset builder, SFT, GRPO, distill, ReST-EM,
+          benchmark eval, schema.py = output contract + parser
+cloud/    Modal L4 QLoRA (train/eval/rlvr) + AWS ReST-EM scripts
 eval/     deterministic golden harness notes
-docs/     DECISIONS.md, BENCHMARK.md (report template), HANDOFF.md,
-          methodology.md
+docs/     DECISIONS.md, BENCHMARK.md, HANDOFF.md, methodology.md,
+          corpus/iso-aais-acord.md
 ```
 
-## Status (2026-08-19)
+JSONL under `forge/data/` is gitignored. Regenerate with the CLI. Never
+commit `.env`, adapters, or `*.jsonl`.
 
-- **P0 scaffold**: complete.
-- **P1 forge**: complete — ISO catalog in `docs/corpus/iso-aais-acord.md`,
-  mailing/risk address copied (not a 14th class), difficulty drives decoys/
-  near-miss/OCR, scorer has precision + HIGH recall + citation exact-match
-  (unparseable FLAG tasks keep recall weight), `benchmark` CLI, split on
-  difficulty decile. `make validate` 24 green.
-- **P1 model**: complete — dataset_builder (two images, sha256 self-check,
-  `--rlvr-out` rejects SFT), benchmark_eval (mock + JSONL resume), train
-  entry with empty-data fail-loud, SYSTEM_PROMPT lists CONTRACTS ids.
-  `cd model && uv run pytest -q` 24 green (no torch).
-- **P2 data**: seed-7 pilot 400 (306 FLAG) → train 320 / val 80 overlap 0;
-  seed-777 benchmark 1000 (739 FLAG) train overlap 0; leakprobe ROC clean
-  vs val and vs benchmark. JSONL is gitignored; regenerate with the CLI.
-- **P2 cloud**: `modal_train.py` delegates to `suture_model.train`, always
-  4-bit on `gpu="L4"`. Empty-dataset path is gone.
-- **P3 smoke**: done. Default backbone is `Qwen/Qwen3-VL-8B-Instruct`.
-  `modal run cloud/modal_train.py --smoke` on L4 printed SMOKE OK
-  (ap-ZgCz93ofVUzR7QxKLtC0BG, 4/4 steps, train_loss 18.61, exit 0).
-  27B remains `FULL_BASE_MODEL` / `--model`.
-- **P3 SFT / schema**: `/checkpoints/sft-vl/final` is the SFT prior. Val
-  n=80 parse_rate 0.9375, severity-weighted recall 0.216 (ap-DL3Cgan9qPOUwFfVdAictx).
-- **P4 GRPO smoke**: RLVR SMOKE OK ap-osUl0ghuleX0tqKPXfJF5X, frac_reward_zero_std=0.
-- **P4 GRPO-50**: miss. `/checkpoints/rlvr-50` val recall 0.135
-  (ap-jGpEfd61MnJpMArgsdeJM5). `/checkpoints/rlvr-50b` (zero-recall floor)
-  val recall 0.069, parse_rate 0.9875 (ap-ZGD41QvidqfeYVrDT1mRK1). Keep
-  `/checkpoints/sft-vl/final`. `cd model && uv run pytest -q` 59 green.
+---
 
-- **P6 val (n=80)**: 8B base recall 0.038 / parse 0.9875
-  (ap-Kh7kMPmNYGZ0GP9Nyvm6FI). SFT recall 0.216 / parse 0.9375.
-- **P6 seed-777 (n=1000)**: Luna recall **0.373** / parse 0.972 / citation 0.
-  SFT recall 0.163 / parse 0.924 / citation **0.404**. 8B base recall 0.098
-  / parse 0.973 / citation 0. SFT beats base; Luna beats SFT on recall.
-  DeepSeek not scored (text-only).
+## Published model (loop closed 2026-08-21)
 
-## Next actions
+**Adapter:** `/checkpoints/sft-restem/final` on Modal volume
+`suture-checkpoints`. Also on S3
+`s3://suture-restem-122862904842/restem/sft-restem/final/`.
+Base: `Qwen/Qwen3-VL-8B-Instruct`. Training: 4-bit QLoRA, 384px thumbs,
+thinking off. Continue chain: `sft-vl` → `sft-distill` → `sft-restem`.
 
-1. **Qwen 2.4T** if a vision host appears. Do not OCR-then-DeepSeek.
-2. **GRPO later** only with G≥8 on a bigger GPU. L4 G=2 is closed.
+`/checkpoints/sft-distill/final` stays on the volume (777 recall 0.604).
+`rlvr-g8` is not published (val recall dropped).
+
+Eval default in `cloud/modal_eval.py` is the published adapter. Always
+`modal run --detach` (spawn). A non-detach `modal run` kills the GPU job
+when the local client exits.
+
+### Seed-777 n=1000 (contracted set, 739 FLAG, train overlap 0)
+
+| Model | Recall | HIGH | Prec | Parse | FP/task |
+|---|---:|---:|---:|---:|---:|
+| **sft-restem (published)** | **0.622** | **0.756** | **0.691** | **1.0** | **0.247** |
+| sft-distill | 0.604 | 0.733 | 0.665 | 1.0 | 0.269 |
+| GPT-5.6 Luna zero-shot | 0.373 | 0.388 | 0.344 | 0.972 | — |
+| sft-vl | 0.163 | 0.171 | 0.244 | 0.924 | 0.526 |
+| 8B base | 0.098 | 0.115 | 0.278 | 0.973 | — |
+
+JSONL: `/checkpoints/eval/sft-restem-bench777.jsonl`
+(ap-UmZDzWw3MfKVr7FYpRgYZ3). Same scorer as distill
+(ap-WGkWnIl7FbemhBW0ZdnXf4).
+
+### Val n=80 (seed-7 holdout — optimistic, not the number)
+
+| Model | Recall | HIGH | Prec | Parse | FP/task |
+|---|---:|---:|---:|---:|---:|
+| **sft-restem** | **0.820** | **0.862** | **0.785** | **1.0** | 0.175 |
+| sft-distill | 0.799 | 0.862 | 0.658 | 1.0 | 0.312 |
+| rlvr-g8 | 0.770 | 0.862 | 0.687 | 1.0 | 0.262 |
+
+Citation EM ≈ 1.0 on SFT/ReST-EM rows is **gold-string cloning**, not a
+reading win. Do not report it as QC quality.
+
+README targets remain 0.95 recall / 0.95 precision / 1.00 HIGH. This loop
+beat Luna on types and published a real 8B adapter. It did **not** hit
+the contract. Next loop exists to close that gap, starting at the classes
+that still look like Luna.
+
+### Seed-777 per-class (restem vs distill)
+
+Diagnosis only. `class-report --gold forge/data/benchmark.jsonl --pred <eval.jsonl>`.
+
+| Class | Distill rec | Restem rec | Restem prec |
+|---|---:|---:|---:|
+| NAMED_INSURED | 1.00 | 1.00 | 1.00 |
+| AI_ADDED | 0.99 | 0.99 | 0.85 |
+| PERIOD_MISMATCH | 0.80 | 0.85 | 0.97 |
+| PREMIUM_MISMATCH | 0.81 | 0.82 | 0.86 |
+| COVERAGE_MISSING | 0.79 | 0.77 | 0.78 |
+| FORM_ADDED | 0.70 | 0.75 | 0.76 |
+| FORM_MISSING | 0.55 | 0.61 | 0.66 |
+| COVERAGE_ADDED | 0.49 | 0.49 | 0.40 |
+| AI_MISSING | 0.44 | 0.46 | 0.72 |
+| DEDUCTIBLE_LOWER | 0.21 | 0.22 | 0.68 |
+| **LIMIT_HIGHER** | 0.15 | **0.20** | 0.24 |
+| **LIMIT_LOWER** | 0.13 | **0.14** | 0.41 |
+| **DEDUCTIBLE_HIGHER** | 0.10 | **0.07** | 0.16 |
+
+ReST-EM bought form/period listing and fewer FPs. It did not teach
+limits/deductibles. DEDUCTIBLE_HIGHER got worse. Those three (plus
+COVERAGE_ADDED / AI_MISSING) are the next-loop surface.
+
+---
+
+## Standing orders (do not)
+
+- Do **not** train on seed-777 / `forge/data/eval-luna.jsonl` /
+  `forge/data/benchmark.jsonl`.
+- Do **not** mix RLVR traces into SFT.
+- Do **not** launch 27B. Default is 8B, L4, 4-bit.
+- Do **not** run more G=2 GRPO (collapsed). Do **not** run more G=8 GRPO
+  on this L4 stack from restem (R3 dropped val 0.799 → 0.770).
+- Do **not** treat citation EM as the win.
+- Do **not** `modal run` GPU jobs without `--detach` / `spawn()`.
+- Do **not** kill `plumb-r1` (g5.xlarge) — not this repo.
+- SageMaker `ml.g6.2xlarge` was CASE_OPENED; ReST-EM used EC2 instead.
+
+---
+
+## Recall-lift loop (closed) — what actually happened
+
+Recipe we ran, in order. Negative results stay in `docs/DECISIONS.md`.
+
+**R0 — error slice.** Per-class precision/recall CLI (`class-report`).
+Luna 640 vs 384 aborted (OpenAI credits). 8B pass@8 skipped.
+
+**R1 — distill data.** `forge/data/pool-11.jsonl` n=1200 (seed 11,
+signature-disjoint from 7 and 777). Mix `train_mix.jsonl` n=1520 =
+320 seed-7 gold + 1200 seed-11 gold. `reject_contaminated` vs 777.
+Luna `json_schema` teacher never ran (`credit_balance_exhausted`); gold
+JSON was the teacher. Gold is a stronger *type* teacher than Luna 0.37;
+we lost Luna listing *style*.
+
+**R2 — distill SFT.** Continue QLoRA from `/checkpoints/sft-vl/final`,
+384px, 2 epochs, mix n=1520. Modal must `spawn()` not `remote()`. Val
+0.799 gated. Seed-777 → **0.604**. Adapter `/checkpoints/sft-distill/final`.
+Native-640 SFT cancelled at 38%; VRAM held, slower, not the leftover to
+reopen first.
+
+**R3 — G=8 GRPO.** L4 held. TRL 1.10 `use_dynamic_sampling`.
+`frac_reward_zero_std` mean 0.26, never 1.0 (G=2 collapse did not recur).
+Val **down** 0.799 → 0.770. Do not publish. Do not 777-eval GRPO.
+
+**R4 / leftover — ReST-EM on AWS.** Quota: EC2 G/VT On-Demand
+`L-DB2E81BA` = 8 vCPU. `plumb-r1` held 4, so the job used **`g6.xlarge`**
+(1× L4 24GB) not `g6.2xlarge`. Pool = train.jsonl n=320 ∪ mix difficulty
+top 10% → 446 prompts, G=8, gold included as a candidate so SFT never
+trained worse-than-gold JSON. 1 epoch 384px continue from distill.
+Many kept labels were exact gold (reward delta 0); sampling still useful
+as gold-clone SFT on train+hard mix. Val 0.820 gated. Seed-777 **0.622**
+→ published.
+
+AWS adapter: `s3://suture-restem-122862904842/restem/sft-restem/final/`.
+Account `122862904842`, region us-east-1. Scripts: `cloud/aws_restem.sh`,
+`cloud/aws_restem_start.sh`. `SFT_ONLY=1` skips sample and pulls
+`restem.jsonl` from S3.
+
+`attach_tokenizer_tokens(processor)` after `AutoProcessor.from_pretrained`
+is required (TRL 0.17 died: `Qwen3VLProcessor` has no `pad_token`; pin
+`trl>=1.10,<1.11`, `peft>=0.15,<0.18`).
+
+---
+
+## Environment
+
+- **Modal**: profile `your-modal-profile`. Volumes `suture-checkpoints` +
+  `suture-hf-cache`. GPU **L4**. Always 4-bit.
+- **AWS** (ReST-EM leftover): us-east-1, bucket
+  `suture-restem-122862904842`, role `suture-restem-ec2`, SG
+  `suture-restem-ssm`. Instance must
+  `--instance-initiated-shutdown-behavior terminate` (halt left a
+  stopped box).
+- **gcloud**: `you@example.com`, project
+  `your-gcp-project`, fallback only.
+- Forge `.venv` shebang has been broken; `cd model && uv run pytest`
+  with `PYTHONPATH=src:../forge/src`.
+- uv + Python ≥3.11; macOS: `make sync` runs `chflags -R nohidden .venv`.
+
+### Eval (n=1000 is ~1.5–2h on L4)
+
+```sh
+modal run --detach cloud/modal_eval.py --data forge/data/benchmark.jsonl \
+  --adapter /checkpoints/sft-restem/final --name sft-restem-bench777
+# results: /checkpoints/eval/{name}.jsonl
+```
+
+Class report (local, no GPU):
+
+```sh
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli class-report \
+  --gold data/benchmark.jsonl --pred /path/to/eval.jsonl
+```
+
+---
+
+## Next loop — get closer to 0.95 (the hole is numeric)
+
+This loop taught the model to **list types that gold listed** (named
+insured, AI added, forms, period, premium). It did not teach it to
+**read a small number off a 384px declarations page**, especially a
+near-miss limit/deductible. Luna has the same hole. More gold-clone SFT
+on the same mix will not close CONTRACTS.
+
+### Success (next loop, not 0.95 in one shot)
+
+Must all hold:
+
+1. **No 777 in train.** leakprobe mix vs benchmark stays 0.
+2. **Val n=80 recall ≥ 0.820** (do not 777-eval a val regression).
+3. Seed-777 severity-weighted recall **≥ 0.70** (from 0.622).
+4. On seed-777, `LIMIT_LOWER`, `LIMIT_HIGHER`, and `DEDUCTIBLE_HIGHER`
+   recall **each ≥ 0.35** (from 0.14 / 0.20 / 0.07).
+5. Parse stays 1.0. Precision does not collapse below distill 0.665.
+
+0.95 overall / 1.00 HIGH is still the contract. Treat 0.70 + numeric
+0.35 as the *step* that proves we are reading numbers. A second loop
+after that can chase 0.95.
+
+If val class-recall on those three moves and 777 does not, it is seed
+overfit — stop, do not mix 777.
+
+### Attack (do in this order)
+
+**A. Confirm the miss is pixels, not taxonomy.** Sample restem 777
+false-negatives for LIMIT_*/DEDUCTIBLE_HIGHER. Check whether the gold
+delta is a 5% near-miss at difficulty ≥ 0.6 (`generate._limit_mult`).
+If the digits are 2–3px tall at 384, SFT cannot learn them.
+
+**B. Forge: make the numbers readable, then keep a hard slice.**
+- Render limits/deductibles in a dedicated block with larger type.
+- At difficulty < 0.6, use *larger* multipliers so the delta survives
+  384px thumbs (the model has to see it before it can list it).
+- Keep 5% near-misses as the hard tail, not the whole train mass.
+- New seed, not {7, 11, 777}. Oversample LIMIT_* / DEDUCTIBLE_* in the
+  pool. Gold labels. `reject_contaminated` vs 7/11/777. leakprobe.
+
+**C. SFT continue from `/checkpoints/sft-restem/final`.** 384px, 1–2
+epochs, 4-bit L4, spawn/detach. Gate on val recall *and* val
+class-recall for the three weak classes before touching 777.
+
+**D. Optional ReST-EM, class-conditional.** Only if C gated. Sample G=8
+on prompts the current adapter misses (LIMIT_*/DEDUCTIBLE_*), keep
+best-or-gold, one epoch. Do not resample NAMED_INSURED.
+
+**E. GRPO last, and not on L4 G=8 from this stack.** Only after numeric
+listing exists on val. Needs a GPU that holds G≥8 without the R3 val
+drop. Outcome-oracle only; no PRM.
+
+### Out of scope for the next loop
+
+- Training on 777.
+- Another undistinguished gold mix (seed 12 of the same generator
+  without numeric oversample / render change).
+- Native-640 SFT as the *first* lever (slower; reopen only if A shows
+  384px digits are unreadable even after the render change).
+- Luna teacher traces — useful if OpenAI credits return, not a blocker;
+  gold already beat Luna on types.
+- Hugging Face upload (separate issue; does not change the number).
+- Qwen 2.4T (need a VL host; do not OCR-then-DeepSeek).
+
+---
+
+## Hugging Face
+
+**Decision: yes, publish the PEFT adapter, with an honest card. Do not
+upload in this close-out.** Tracked as a GitHub issue.
+
+Publish:
+
+- `adapter_model.safetensors` + `adapter_config.json` + tokenizer files
+  from `/checkpoints/sft-restem/final` (≈200MB). Base id
+  `Qwen/Qwen3-VL-8B-Instruct` (Apache-2.0).
+- Model card that reports seed-777 **0.622 / 0.756 / 0.691 / 1.0**,
+  Luna 0.373, the numeric class holes, and a link to `docs/BENCHMARK.md`.
+  Say citation EM is gold-clone. Say the data is synthetic forge, not
+  carrier documents.
+
+Do not publish:
+
+- Training JSONL (gitignored, regenerable from seeds).
+- A merged 16-bit 8B unless someone needs single-file vLLM without PEFT.
+- Any claim of general VL SOTA or “beats GPT-5 on insurance.” This is a
+  closed synthetic QC task.
+
+Upload after the GitHub repo is public so the card can link commits.
+Needs an `HF_TOKEN` with write on e.g. `caiotheodoro/suture-8b-restem`.
+
+---
 
 ## Bootstrap (fresh agent)
 
@@ -72,14 +298,21 @@ cd forge && PYTHONPATH=src uv run python -m suture_forge.cli leakprobe --train d
 cd forge && PYTHONPATH=src uv run python -m suture_forge.cli benchmark --seed 777 --n 1000 --out data/benchmark.jsonl --train data/train.jsonl
 ```
 
-## Environment (already configured)
+`make validate` then `cd model && PYTHONPATH=src:../forge/src uv run pytest -q`.
 
-- **Modal**: profile `your-modal-profile` (token verified 2026-08-17, $30/mo free
-  credit, L4 24GB). Volume `suture-checkpoints`.
-- **gcloud**: active account `you@example.com`, project
-  `your-gcp-project`, Compute API enabled, GPU quota 1000 (spot L4
-  fallback).
-- uv + Python ≥3.11; macOS: `make sync` runs `chflags -R nohidden .venv`.
+---
+
+## Prior status (2026-08-19, still true)
+
+- **P0–P2**: scaffold, forge, seed-7 400 → train 320 / val 80, seed-777
+  n=1000, leakprobe clean, Modal L4 always 4-bit.
+- **P3 smoke**: ap-ZgCz93ofVUzR7QxKLtC0BG SMOKE OK. 27B remains
+  `FULL_BASE_MODEL` / `--model`.
+- **P3 SFT**: `/checkpoints/sft-vl/final` val recall 0.216
+  (ap-DL3Cgan9qPOUwFfVdAictx).
+- **P4 GRPO-50 / 50b**: miss. Keep SFT prior. G=2 closed.
+- **P6**: Luna 0.373 > SFT 0.163 > 8B base 0.098 on seed-777. DeepSeek
+  unscored (text-only). That H2H is why the recall-lift loop ran.
 
 ## Parallel repos
 

@@ -277,3 +277,181 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   precision 0.278 citation 0.0. SFT ap-qbhWMNFe3CzjiMSGyykf3D recall 0.163.
 - Alternatives rejected: (a) DeepSeek vision row — API is text-only;
   (b) report val base 0.038 as the bench number.
+
+
+## 2026-08-20 — R0 — per-class error slice (no training on 777)
+- Decision: Distill toward Luna's listing prior, not more gold-only SFT.
+  The 13-id gap is type-finding, not parse. Do not optimize citation.
+  8B pass@8 was skipped to keep L4 for distill SFT; greedy 8B already
+  emits NAMED_INSURED / PREMIUM / COVERAGE_ADDED, so some types are in
+  the base support (Yue), but FORM_* and DEDUCTIBLE_* are not.
+- Rationale: severity-weighted recall is type-set F1. Luna is the teacher
+  (0.37). SFT cloned AI_ADDED and NAMED_INSURED and almost never emits
+  FORM_MISSING / FORM_ADDED. Extra types are FPs (precision drag).
+- Evidence: `class-report` on seed-777 n=1000 vs `benchmark.jsonl`.
+  Recall / precision / gold_n / pred_n / fp:
+
+  | type | Luna rec | Luna prec | Luna fp | SFT rec | SFT prec | SFT fp | 8B rec |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | NAMED_INSURED | 0.988 | 0.976 | 2 | 0.634 | 0.881 | 7 | 0.293 |
+  | AI_ADDED | 0.812 | 1.000 | 0 | 0.768 | 0.175 | 249 | 0.000 |
+  | PREMIUM_MISMATCH | 0.576 | 0.445 | 61 | 0.247 | 0.955 | 1 | 0.212 |
+  | DEDUCTIBLE_LOWER | 0.448 | 0.252 | 116 | 0.069 | 0.429 | 8 | 0.000 |
+  | FORM_ADDED | 0.442 | 0.667 | 17 | 0.000 | 0.000 | 1 | 0.013 |
+  | COVERAGE_MISSING | 0.338 | 0.244 | 68 | 0.185 | 0.197 | 49 | 0.123 |
+  | AI_MISSING | 0.333 | 0.613 | 12 | 0.035 | 0.031 | 63 | 0.000 |
+  | PERIOD_MISMATCH | 0.272 | 0.759 | 7 | 0.160 | 0.722 | 5 | 0.111 |
+  | DEDUCTIBLE_HIGHER | 0.261 | 0.115 | 139 | 0.014 | 0.333 | 2 | 0.000 |
+  | FORM_MISSING | 0.183 | 0.371 | 22 | 0.000 | 1.000 | 0 | 0.014 |
+  | LIMIT_LOWER | 0.130 | 0.106 | 84 | 0.078 | 0.167 | 30 | 0.026 |
+  | COVERAGE_ADDED | 0.123 | 0.134 | 58 | 0.151 | 0.208 | 42 | 0.288 |
+  | LIMIT_HIGHER | 0.099 | 0.123 | 57 | 0.025 | 0.286 | 5 | 0.000 |
+
+  SFT missing: FORM_MISSING, FORM_ADDED, DEDUCTIBLE_*. SFT extra: AI_ADDED.
+  Luna extra: DEDUCTIBLE_* (confuses higher/lower). Luna missing: LIMIT_* and
+  COVERAGE_ADDED (hard even for the teacher).
+- Alternatives rejected: (a) more epochs on 320 gold — clones AI_ADDED;
+  (b) train on eval-luna.jsonl — that is seed-777; (c) citation EM as the
+  money metric — gold citations are often "Declarations" / "".
+
+
+## 2026-08-20 — R1 — seed-11 distill pool; Luna labels blocked
+- Decision: Train the mix `forge/data/train_mix.jsonl` (320 seed-7 gold +
+  1200 seed-11 gold). Do not mix 777. Luna json_schema labeling did not
+  run: OpenAI returned `credit_balance_exhausted`. Oracle filter still
+  applies — gold JSON always beats PASS[] on FLAG, so the mix is
+  verifier-perfect types on a new seed, not teacher style.
+- Rationale: Yue/R1 still want more listing traces than n=320. Seed 11 is
+  signature-disjoint from train/val (seed 7) and benchmark (seed 777).
+  Gold is a stronger type teacher than Luna (1.0 vs 0.37); we lost Luna's
+  listing *style*, not the type ids.
+- Evidence: pool-11 n=1200 (926 FLAG). `reject_contaminated` kept 1200.
+  mix n=1520, seeds {7, 11}, 777_in_mix=0. leakprobe mix vs val 0/80,
+  mix vs bench 0/1000, distill vs train 0/320 (ROC 10/10 injected).
+- Alternatives rejected: (a) SFT on eval-luna.jsonl — that is seed-777;
+  (b) wait for OpenAI credits before any SFT — volume was the #2 gap;
+  (c) 8B-as-teacher traces — weaker than gold.
+
+
+## 2026-08-20 — R2 — distill SFT val recall 0.80; run seed-777
+- Decision: Keep `/checkpoints/sft-distill/final`. Val n=80 recall 0.799
+  clears the 0.22 gate (and the 0.25 777 trigger). Native-640 SFT was
+  cancelled at 38%; the kept run is 384px, 2 epochs, resume sft-vl,
+  1520-row mix. Do not train on 777.
+- Rationale: more gold type traces on a new seed unlocked listing that
+  n=320 never taught (parse already 0.94). Citation 1.0 on val is the
+  gold-clone artifact; 777 is the honest number.
+- Evidence: ap-WLP6HI5H7l9WqLdQnUaJLI train 760/760, adapter
+  `/checkpoints/sft-distill/final`. Eval ap-GIwgKUAjCz4aRPfgOjzh1L n=80
+  parse 1.0 recall 0.799 HIGH 0.862 precision 0.658 citation 1.0
+  FP/task 0.312. Native-640 attempt ap-ccUqxUlkr2Q7SsbOf0iBXS cancelled
+  at 290/760 (14.7s/it); VRAM held.
+- Alternatives rejected: (a) skip 777 because val looks "too good" —
+  contracted set is seed-777; (b) another gold-only epoch — gate is val
+  then 777.
+
+
+## 2026-08-20 — R2 — seed-777 distill SFT recall 0.60; beats Luna types
+- Decision: Publish `/checkpoints/sft-distill/final` as the suture number
+  on seed-777: recall 0.604, HIGH 0.733, parse 1.0, precision 0.665.
+  That beats Luna 0.373 on type recall. Citation 1.0 is gold-clone, not a
+  reading win. Round 3 GRPO is gated on.
+- Rationale: 1200 new-seed gold traces taught FORM_* / AI_ADDED without
+  the SFT flood of AI_ADDED FPs. Luna still misses LIMIT_* / DEDUCTIBLE_*;
+  so does the student. Gold is a stronger type teacher than Luna 0.37.
+- Evidence: ap-WGkWnIl7FbemhBW0ZdnXf4 n=1000 parse 1.0 recall 0.604
+  HIGH 0.733 precision 0.665 citation 1.0 FP/task 0.269. Class recall:
+  NAMED_INSURED 1.00, AI_ADDED 0.99, PREMIUM 0.81, PERIOD 0.80,
+  COVERAGE_MISSING 0.79, FORM_ADDED 0.70, FORM_MISSING 0.55 (was 0.00
+  under sft-vl). Weak: DEDUCTIBLE_HIGHER 0.10, LIMIT_LOWER 0.13,
+  LIMIT_HIGHER 0.15 — same holes as Luna.
+- Alternatives rejected: (a) call citation 1.0 the QC win; (b) skip GRPO
+  because 0.60 already beat Luna — plan still tries G=8 if val gated.
+
+
+## 2026-08-20 — R3 — G=8 GRPO did not lift val recall; skip ReST-EM
+- Decision: Keep `/checkpoints/sft-distill/final` as the model. Do not
+  keep `rlvr-g8` for the published number. Do not run seed-777 on GRPO.
+  Do not run Round 4 ReST-EM / s1.
+- Rationale: G=8 on L4 ran (no OOM). DAPO `use_dynamic_sampling` was
+  accepted by TRL 1.10. `frac_reward_zero_std` mean 0.26, never 1.0,
+  so the G=2 collapse did not recur. Completions stayed long (last
+  mean_length 61). Val recall still fell 0.799 → 0.770. HIGH flat
+  0.862. Precision ticked 0.658 → 0.687. Plan success was recall *up*
+  vs distilled SFT; that missed. Round 4 only if Round 3 moved val
+  recall.
+- Evidence: train ap-cvshcFM3Ur7nMokuYkoBR5 50/50, train_runtime 3007s,
+  train_loss 0.002, last reward 0.25, frac_reward_zero_std
+  [0–0.75] mean 0.258 n_eq_1=0. Eval ap-vskpOPuUdreZ1pmo8AnZKL n=80
+  parse 1.0 recall 0.770 HIGH 0.862 precision 0.687 citation 1.0
+  FP/task 0.262. Distill SFT val recall 0.799 / 777 recall 0.604.
+- Alternatives rejected: (a) more G=8 steps — recall already down;
+  (b) P6 on rlvr-g8 — worse content than distill SFT; (c) ReST-EM on
+  a weaker adapter.
+
+## 2026-08-20 — AWS ReST-EM on g6.2xlarge
+- Decision: After Modal R0-R3, run ReST-EM from sft-distill on EC2 g6.2xlarge (1x L4). Do not wait on SageMaker ml.g6.2xlarge (case still open). Do not sample from rlvr-g8. Keep distill as the published model unless val n=80 recall rises above 0.799.
+- Rationale: EC2 G/VT On-Demand (L-DB2E81BA) is 8 vCPU (case closed Aug 20) — exactly one g6.2xlarge, same SKU as Modal L4. SageMaker training quota already shows 1.0 but the request is CASE_OPENED. Round 4 was gated off because GRPO did not lift val; this is a post-loop leftover on the winning adapter, not on GRPO. Pool is train.jsonl n=320 union mix difficulty top 10% (union 446), G=8, gold included so SFT never trains worse-than-gold JSON. 1 epoch 384px. Instance self-terminates. No seed-777 until val clears the gate.
+- Evidence: CLI get-service-quota L-DB2E81BA=8.0 us-east-1 account 122862904842. Adapter copied from Modal /checkpoints/sft-distill/final.
+- Alternatives rejected: (a) SageMaker job while the case is open; (b) P-family / A100 — different quota, not approved; (c) native-640 SFT leftover — slower, lower priority than oracle-filtered traces.
+
+## 2026-08-21 — ReST-EM seed-777 recall 0.622; publish sft-restem
+- Decision: Publish `/checkpoints/sft-restem/final` as the suture number.
+  Seed-777 n=1000 recall 0.622, HIGH 0.756, precision 0.691, parse 1.0,
+  FP/task 0.247. That clears the gate vs distill 0.604 / 0.733 / 0.665 /
+  1.0 / 0.269. Keep distill on the volume; do not train on 777. Citation
+  ~1.0 is still gold-string cloning, not the QC win.
+- Rationale: Val n=80 already gated (restem 0.820 vs distill 0.799, HIGH
+  flat 0.862, precision 0.785 vs 0.658). Seed-777 is the contracted set
+  and moved the same direction. ReST-EM was 1 epoch 384px continue from
+  distill on the 446-prompt pool (train ∪ mix difficulty top 10%, G=8,
+  gold kept as a candidate so SFT never trained worse-than-gold JSON).
+- Evidence: AWS SFT `<instance-id>` on `g6.xlarge` (1× L4; quota is
+  8 G/VT vCPU and `plumb-r1` held the other 4, so `g6.2xlarge` could not
+  launch). Adapter copied to Modal `suture-checkpoints` as
+  `sft-restem/final`. Eval `ap-UmZDzWw3MfKVr7FYpRgYZ3` /
+  `fc-01M0H585FWQ8FEV68VAZYAV6Q5` n=1000 parse 1.0 recall 0.622 HIGH
+  0.756 precision 0.691 citation 0.998 FP/task 0.247. JSONL
+  `/checkpoints/eval/sft-restem-bench777.jsonl`. Distill 777 JSONL on
+  the same scorer: recall 0.604 HIGH 0.733 precision 0.665.
+- Alternatives rejected: (a) keep distill because the 777 lift is small —
+  gate was recall *up*, and HIGH/precision/FP moved with it; (b) treat
+  citation 0.998 as the win; (c) more G=8 GRPO from restem — R3 already
+  dropped val recall on this stack.
+
+## 2026-08-21 — close recall-lift loop; next loop is numeric classes
+- Decision: Close the recall-lift loop. Published model stays
+  `/checkpoints/sft-restem/final` (seed-777 recall 0.622). Next loop must
+  move LIMIT_LOWER / LIMIT_HIGHER / DEDUCTIBLE_HIGHER, not another
+  undistinguished gold mix. Step gates: val recall ≥ 0.820, 777 recall
+  ≥ 0.70, each of those three classes ≥ 0.35 on 777. Contract 0.95 is
+  unchanged and not expected in one loop.
+- Rationale: ReST-EM and distill taught listing of gold types. Class
+  report on 777 shows DEDUCTIBLE_HIGHER 0.07 (down vs distill 0.10) and
+  LIMIT_* still ≤ 0.20. Same hole as Luna. More G=8 GRPO already dropped
+  val. Training on 777 remains forbidden.
+- Evidence: class-report vs `forge/data/benchmark.jsonl` +
+  `/checkpoints/eval/sft-restem-bench777.jsonl` and the distill JSONL.
+  Handoff `docs/HANDOFF.md` Next loop section.
+- Alternatives rejected: (a) call 0.62 vs Luna 0.37 done vs CONTRACTS;
+  (b) another seed-12 gold clone without render/oversample change;
+  (c) GRPO-first — listing of numbers is not there yet.
+
+
+## 2026-08-21 — Hugging Face: publish PEFT adapter later, honest card
+- Decision: Yes, publish the sft-restem PEFT adapter (~200MB) to Hugging
+  Face under Apache-2.0 with a card that reports 777 0.622 / HIGH 0.756 /
+  prec 0.691 / parse 1.0, Luna 0.373, and the LIMIT_*/DEDUCTIBLE holes.
+  Do not upload in this close-out. Do not upload train JSONL. Do not
+  merge a full 8B unless a consumer needs non-PEFT vLLM. Do not claim
+  general VL SOTA.
+- Rationale: sibling repos (specula, habeas, reconforge) are public; the
+  methodology is the product. The adapter is the actual artifact. A
+  misleading card (citation 1.0, or 0.82 val as the number) would poison
+  the claim.
+- Evidence: weights on Modal `suture-checkpoints` `sft-restem/final` and
+  S3 `s3://suture-restem-122862904842/restem/sft-restem/final/`. Base
+  `Qwen/Qwen3-VL-8B-Instruct` is Apache-2.0.
+- Alternatives rejected: (a) keep weights private — fights the public
+  methodology stance; (b) upload merged 8B now — 16GB, not needed;
+  (c) upload forge JSONL — regenerable, gitignored on purpose.

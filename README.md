@@ -1,7 +1,15 @@
 # Suture
 
-**Fine-tune a multimodal Qwen3.8-27B (28B, Apache-2.0) on Modal/GCP free
-credits so it beats frontier models at insurance policy-issuance QC.**
+**Fine-tune a multimodal Qwen (default Qwen3-VL-8B-Instruct, Apache-2.0;
+27B is opt-in) on Modal/GCP so it beats frontier models at insurance
+policy-issuance QC.**
+
+**Current (2026-08-21):** published adapter is QLoRA
+`/checkpoints/sft-restem/final`. Seed-777 n=1000 severity-weighted recall
+**0.622** / HIGH 0.756 / precision 0.691 / parse 1.0, vs Luna 0.373 and
+8B base 0.098. CONTRACTS still wants 0.95; LIMIT_*/DEDUCTIBLE_HIGHER are
+the remaining hole. Numbers and next loop: `docs/BENCHMARK.md`,
+`docs/HANDOFF.md`.
 
 Two documents go in — the underwriting submission (ACORD binder / quote) and
 the issued policy (declarations page + forms schedule) — and a structured
