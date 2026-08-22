@@ -545,3 +545,14 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   LIMIT_LOWER).
 - Alternatives rejected: (a) native-640 first; (b) another LIMIT_HIGHER
   mix; (c) SFT before writing this table.
+
+## 2026-08-21 — seed-19 DED mix n=3920; Modal continue to sft-ded
+- Decision: Train `/checkpoints/sft-ded` from `sft-limithi` on Modal L4.
+  Do not overwrite limithi or Hub until issue #11 gates hold. Val n=80
+  before any 777.
+- Rationale: Slice said swap, not unread digits. Equal LOWER/HIGHER
+  boost (frac 0.85) plus limithi replay. leakprobe clean.
+- Evidence: `train_ded.jsonl` n=3920. leakprobe 0/80 and 0/1000.
+  dry-build n=3920. Modal `ap-5n4OCpsVn5yKxj1hOautQd`
+  `fc-01M0KH6G39E5CZ0RDE19WG4BHJ`. Recipe `cloud/local_ded.sh` / bea4b19.
+- Alternatives rejected: (a) DED_HIGHER-only boost; (b) local GPU SFT.
