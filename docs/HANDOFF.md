@@ -21,8 +21,8 @@ model/    suture_model: dataset builder, SFT, GRPO, distill, ReST-EM,
           benchmark eval, schema.py = output contract + parser
 cloud/    Modal L4 QLoRA (train/eval/rlvr) + AWS ReST-EM scripts
 eval/     deterministic golden harness notes
-docs/     DECISIONS.md, BENCHMARK.md, HANDOFF.md, methodology.md,
-          corpus/iso-aais-acord.md
+docs/     DECISIONS.md, BENCHMARK.md, HANDOFF.md, MODEL_CARD.md,
+          methodology.md, corpus/iso-aais-acord.md
 ```
 
 JSONL under `forge/data/` is gitignored. Regenerate with the CLI. Never
@@ -33,9 +33,11 @@ commit `.env`, adapters, or `*.jsonl`.
 ## Published model (2026-08-21 limithi)
 
 **Adapter:** `/checkpoints/sft-limithi/final` on Modal volume
-`suture-checkpoints`. Do **not** overwrite `sft-restem/final`.
-Base: `Qwen/Qwen3-VL-8B-Instruct`. 4-bit QLoRA, 384px, thinking off.
-Chain: `sft-vl` → `sft-distill` → `sft-restem` → `sft-numeric` →
+`suture-checkpoints`. Hub:
+[`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b).
+Do **not** overwrite `sft-restem/final`. Base:
+`Qwen/Qwen3-VL-8B-Instruct`. 4-bit QLoRA, 384px, thinking off. Chain:
+`sft-vl` → `sft-distill` → `sft-restem` → `sft-numeric` →
 `sft-limithi`. Eval default in `cloud/modal_eval.py` is this adapter.
 
 Seed-777 (split-line render) n=1000: recall **0.839** / HIGH 0.893 /
@@ -43,8 +45,10 @@ prec 0.870 / parse 1.0 / FP/task 0.118. LIMIT_LOWER **0.753** /
 LIMIT_HIGHER **0.716** / DEDUCTIBLE_HIGHER **0.507**. Val n=80: 0.915 /
 0.897 / 0.923. JSONL `/checkpoints/eval/sft-limithi-bench777.jsonl`.
 
-CONTRACTS still 0.95. Restem weights stay on the volume (old-pixel 777
-0.622; split-line 0.634).
+This release is the **satisfactory baseline**. CONTRACTS still 0.95 /
+HIGH 1.00. Restem weights stay on the volume (old-pixel 777 0.622;
+split-line 0.634). Commit each gate; train/eval on Modal (spawn/detach),
+not a local GPU.
 
 ## Previous published (restem, loop closed earlier 2026-08-21)
 
@@ -133,6 +137,9 @@ COVERAGE_ADDED / AI_MISSING) are the next-loop surface.
   on this L4 stack from restem (R3 dropped val 0.799 → 0.770).
 - Do **not** treat citation EM as the win.
 - Do **not** `modal run` GPU jobs without `--detach` / `spawn()`.
+- Do **not** skip a git commit after a gate (mix leakprobe, val, 777,
+  publish). Hub `caiotheodoro/suture-8b` tracks the published adapter
+  only; overwrite it only after written 777 gates hold.
 - Do **not** kill `plumb-r1` (g5.xlarge) — not this repo.
 - SageMaker `ml.g6.2xlarge` was CASE_OPENED; ReST-EM used EC2 instead.
 
@@ -298,18 +305,16 @@ Restem weights kept; eval default is limithi.
 
 ## Hugging Face
 
-**Decision: yes, publish the PEFT adapter, with an honest card. Do not
-upload in this close-out.** Tracked as a GitHub issue.
+**Uploaded 2026-08-21:** [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b)
+is `sft-limithi` (not restem). Card is `docs/MODEL_CARD.md`.
 
-Publish:
+Published:
 
-- `adapter_model.safetensors` + `adapter_config.json` + tokenizer files
-  from `/checkpoints/sft-restem/final` (≈200MB). Base id
+- `adapter_model.safetensors` + `adapter_config.json` + tokenizer /
+  processor files from `/checkpoints/sft-limithi/final` (≈200MB). Base
   `Qwen/Qwen3-VL-8B-Instruct` (Apache-2.0).
-- Model card that reports seed-777 **0.622 / 0.756 / 0.691 / 1.0**,
-  Luna 0.373, the numeric class holes, and a link to `docs/BENCHMARK.md`.
-  Say citation EM is gold-clone. Say the data is synthetic forge, not
-  carrier documents.
+- Honest 777 **0.839 / 0.893 / 0.870 / 1.0**, Luna 0.373, DED holes,
+  citation EM is gold-clone, synthetic forge not carrier documents.
 
 Do not publish:
 
@@ -318,8 +323,8 @@ Do not publish:
 - Any claim of general VL SOTA or “beats GPT-5 on insurance.” This is a
   closed synthetic QC task.
 
-Upload after the GitHub repo is public so the card can link commits.
-Needs an `HF_TOKEN` with write on e.g. `caiotheodoro/suture-8b-restem`.
+Re-upload the adapter only after a new checkpoint clears its written
+gates. Do not silently overwrite Hub with a val-fail run.
 
 ---
 

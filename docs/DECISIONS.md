@@ -514,3 +514,19 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   680 steps; eval resume `ap-1S29Vr1cMQ4pRYsEn80kz1`.
 - Alternatives rejected: (a) keep restem published after 0.716;
   (b) overwrite restem path; (c) publish sft-numeric at LIMIT_HIGHER 0.309.
+
+## 2026-08-21 — Hugging Face `caiotheodoro/suture-8b` is sft-limithi
+- Decision: Upload the PEFT adapter (not merged 8B, not JSONL) as
+  `caiotheodoro/suture-8b` with `docs/MODEL_CARD.md`. Treat 0.839 as a
+  satisfactory public baseline and keep working toward CONTRACTS 0.95
+  on Modal. Do not name the Hub repo `suture-8b-restem`.
+- Rationale: The numeric loop's gates held. Public weights match the
+  published eval default. An honest card (DED holes, citation clone,
+  synthetic data) is the methodology stance. Restem stays on the volume
+  as the previous published weights, not the Hub head.
+- Evidence: https://huggingface.co/caiotheodoro/suture-8b from Modal
+  `sft-limithi/final` (adapter + tokenizer + processor; no
+  `training_args.bin`). Git `9e9e476`.
+- Alternatives rejected: (a) wait for 0.95 before any Hub upload;
+  (b) upload restem 0.622 under a restem id as the public model;
+  (c) upload train JSONL.
