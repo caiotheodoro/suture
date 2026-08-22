@@ -1,6 +1,6 @@
 PY ?= uv run
 
-.PHONY: sync validate validate-all study bench numeric-slice numeric-local limithi-local
+.PHONY: sync validate validate-all study bench numeric-slice numeric-local limithi-local ded-local
 
 sync:
 	cd forge && uv sync --no-editable --extra dev && chflags -R nohidden .venv
@@ -21,10 +21,13 @@ bench:
 numeric-slice:
 	cd forge && PYTHONPATH=src uv run python -m suture_forge.cli numeric-slice \
 	  --gold data/benchmark.jsonl \
-	  --pred data/eval-sft-restem-bench777.jsonl
+	  --pred data/eval-sft-limithi-bench777.jsonl
 
 numeric-local:
 	bash cloud/local_numeric.sh
 
 limithi-local:
 	bash cloud/local_limithi.sh
+
+ded-local:
+	bash cloud/local_ded.sh
