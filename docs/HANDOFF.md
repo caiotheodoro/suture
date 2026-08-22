@@ -1,8 +1,9 @@
 # Suture — Handoff (fresh-agent bootstrap)
 
 Public claims live in [`README.md`](../README.md) (the paper) and
-[`docs/MODEL_CARD.md`](MODEL_CARD.md) (Hub). This file is the operator
-log: jobs, gates, what not to do.
+[`docs/MODEL_CARD.md`](MODEL_CARD.md) (Hub). Training order:
+[`TRAINING.md`](TRAINING.md). This file is the operator log: jobs, gates,
+what not to do.
 
 **What this is:** a fine-tune of Qwen3-VL-8B-Instruct (Apache-2.0; 27B is
 opt-in) that diffs an underwriting binder vs the issued policy → structured

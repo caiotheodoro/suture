@@ -11,7 +11,7 @@ Two page images in. Structured JSON out (`PASS`/`FLAG` + a 13-class discrepancy 
 | Predictions | [`caiotheodoro/suture-evals`](https://huggingface.co/datasets/caiotheodoro/suture-evals) |
 | Collection | [`suture`](https://huggingface.co/collections/caiotheodoro/suture) |
 
-Adapter: QLoRA on [`Qwen/Qwen3-VL-8B-Instruct`](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) (Apache-2.0). Checkpoint in this project: `/checkpoints/sft-dedhi/final`. Code, generator, and scorer live here.
+Adapter: QLoRA on [`Qwen/Qwen3-VL-8B-Instruct`](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) (Apache-2.0). Checkpoint in this project: `/checkpoints/sft-dedhi/final`. Code, generator, and scorer live here. Training order: [`docs/TRAINING.md`](docs/TRAINING.md).
 
 ## Result
 
