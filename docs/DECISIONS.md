@@ -587,3 +587,23 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) publish anyway because overall/prec moved;
   (b) Hub overwrite; (c) #12 in parallel; (d) HIGHER-only remixed
   tonight without a new written recipe.
+
+## 2026-08-22 — #13: gold HIGHER mix + train_ded replay, not G=8 ReST-EM
+- Decision: Issue #13 uses recipe **alt 2**. Seed 23, `--boost-types
+  DEDUCTIBLE_HIGHER --boost-frac 0.85`, replay `train_ded.jsonl` →
+  `train_dedhi.jsonl`. Continue `/checkpoints/sft-ded/final` →
+  `/checkpoints/sft-dedhi/final` on Modal L4. Do not overwrite limithi,
+  sft-ded, or Hub. Do not sample seed-777 FNs. Do not G=8 ReST-EM this
+  pass.
+- Rationale: The 34 HIGHER FNs are on **held-out 777** — training them
+  is forbidden. `best_oracle_trace` already includes gold, so G=8 cannot
+  beat gold on type recall (R4 kept gold on most prompts). Equal
+  LOWER/HIGHER boost already ran and left those 34 FN unchanged. A
+  HIGHER-heavy gold mix plus `train_ded` replay is the same supervision
+  ReST-EM would fall back to, without 1600 extra L4 forwards, and keeps
+  LOWER 0.897 in the mix.
+- Evidence: `restem.label_from_samples` appends `gold_json`. #11 slice
+  HIGHER fn 34 unchanged vs limithi. `merge_unique` drops seed 777.
+- Alternatives rejected: (a) G=8 on the 34 777 FNs; (b) G=8 on a new
+  HIGHER pool (gold fallback, slower); (c) HIGHER-only mix with no
+  `train_ded` replay; (d) equal 0.85 boost again.

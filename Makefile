@@ -1,6 +1,6 @@
 PY ?= uv run
 
-.PHONY: sync validate validate-all study bench numeric-slice numeric-local limithi-local ded-local
+.PHONY: sync validate validate-all study bench numeric-slice numeric-local limithi-local ded-local dedhi-local
 
 sync:
 	cd forge && uv sync --no-editable --extra dev && chflags -R nohidden .venv
@@ -31,3 +31,6 @@ limithi-local:
 
 ded-local:
 	bash cloud/local_ded.sh
+
+dedhi-local:
+	bash cloud/local_dedhi.sh
