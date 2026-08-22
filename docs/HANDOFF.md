@@ -30,25 +30,33 @@ commit `.env`, adapters, or `*.jsonl`.
 
 ---
 
-## Published model (2026-08-21 limithi)
+## Published model (2026-08-22 dedhi)
 
-**Adapter:** `/checkpoints/sft-limithi/final` on Modal volume
+**Adapter:** `/checkpoints/sft-dedhi/final` on Modal volume
 `suture-checkpoints`. Hub:
 [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b).
-Do **not** overwrite `sft-restem/final`. Base:
+Do **not** overwrite `sft-limithi/final` or `sft-ded/final`. Base:
 `Qwen/Qwen3-VL-8B-Instruct`. 4-bit QLoRA, 384px, thinking off. Chain:
 `sft-vl` → `sft-distill` → `sft-restem` → `sft-numeric` →
-`sft-limithi`. Eval default in `cloud/modal_eval.py` is this adapter.
+`sft-limithi` → `sft-ded` → **`sft-dedhi`**. Eval default in
+`cloud/modal_eval.py` is this adapter.
 
-Seed-777 (split-line render) n=1000: recall **0.839** / HIGH 0.893 /
-prec 0.870 / parse 1.0 / FP/task 0.118. LIMIT_LOWER **0.753** /
-LIMIT_HIGHER **0.716** / DEDUCTIBLE_HIGHER **0.507**. Val n=80: 0.915 /
-0.897 / 0.923. JSONL `/checkpoints/eval/sft-limithi-bench777.jsonl`.
+Seed-777 (split-line render) n=1000: recall **0.959** / HIGH 0.969 /
+prec 0.956 / parse 1.0 / FP/task 0.043. DEDUCTIBLE_HIGHER **0.957** /
+DEDUCTIBLE_LOWER **0.989**. Val n=80: 1.000 / 1.000 / 0.970 (DED_HIGHER
+gold n=0 on val). JSONL `/checkpoints/eval/sft-dedhi-bench777.jsonl`.
 
-This release is the **satisfactory baseline**. CONTRACTS still 0.95 /
-HIGH 1.00. Restem weights stay on the volume (old-pixel 777 0.622;
-split-line 0.634). Commit each gate; train/eval on Modal (spawn/detach),
-not a local GPU.
+CONTRACTS **0.95 rec/prec hold**. HIGH **0.969**, not 1.00. Limithi and
+sft-ded stay on the volume. Commit each gate; train/eval on Modal
+(spawn/detach), not a local GPU.
+
+## Previous published (2026-08-21 limithi)
+
+**Adapter:** `/checkpoints/sft-limithi/final` on Modal volume
+`suture-checkpoints`. Was Hub `caiotheodoro/suture-8b` until dedhi.
+Seed-777: recall **0.839** / HIGH 0.893 / prec 0.870 / parse 1.0.
+DEDUCTIBLE_HIGHER **0.507**. JSONL
+`/checkpoints/eval/sft-limithi-bench777.jsonl`.
 
 ## Previous published (restem, loop closed earlier 2026-08-21)
 
@@ -69,7 +77,8 @@ when the local client exits.
 
 | Model | Recall | HIGH | Prec | Parse | FP/task |
 |---|---:|---:|---:|---:|---:|
-| **sft-limithi (published, split-line)** | **0.839** | **0.893** | **0.870** | **1.0** | **0.118** |
+| **sft-dedhi (published, split-line)** | **0.959** | **0.969** | **0.956** | **1.0** | **0.043** |
+| sft-limithi (prior published) | 0.839 | 0.893 | 0.870 | 1.0 | 0.118 |
 | sft-numeric (split-line) | 0.788 | 0.854 | 0.805 | 1.0 | 0.176 |
 | restem split-line | 0.634 | 0.795 | 0.704 | 1.0 | 0.231 |
 | sft-restem *old pixels* | 0.622 | 0.756 | 0.691 | 1.0 | 0.247 |
@@ -86,7 +95,8 @@ JSONL: `/checkpoints/eval/sft-restem-bench777.jsonl`
 
 | Model | Recall | HIGH | Prec | Parse | FP/task |
 |---|---:|---:|---:|---:|---:|
-| **sft-limithi (split-line)** | **0.915** | **0.897** | **0.923** | **1.0** | 0.062 |
+| **sft-dedhi (published)** | **1.000** | **1.000** | **0.970** | **1.0** | 0.025 |
+| sft-limithi (split-line) | 0.915 | 0.897 | 0.923 | 1.0 | 0.062 |
 | sft-numeric (split-line) | 0.844 | 0.793 | 0.848 | 1.0 | 0.125 |
 | restem split-line | 0.775 | 0.828 | 0.746 | 1.0 | 0.200 |
 | sft-restem *old pixels* | 0.820 | 0.862 | 0.785 | 1.0 | 0.175 |
@@ -221,23 +231,17 @@ cd forge && PYTHONPATH=src uv run python -m suture_forge.cli class-report \
 
 ---
 
-## Next loop — DEDUCTIBLE_HIGHER FNs (sft-ded missed 0.70 rec)
+## Next loop — HIGH = 1.00 (#12)
 
-`#11` ran and **did not publish**. Hub and eval default stay
-`sft-limithi` / `caiotheodoro/suture-8b`.
+`#13` published. Hub and eval default are `sft-dedhi` /
+`caiotheodoro/suture-8b`. DED rec gates are cleared.
 
-sft-ded 777: recall **0.886** / HIGH **0.913** / prec **0.941** / parse 1.0.
-DED_LOWER 0.494→**0.897**. DED_HIGHER prec 0.407→**0.700**. DED_HIGHER
-recall **0.507** (34 FN, same as limithi). That one gate failed.
+Remaining contract hole is HIGH **0.969** vs 1.00. HIGH classes are
+`COVERAGE_MISSING`, `FORM_MISSING`, `AI_MISSING`, `PERIOD_MISMATCH`,
+`NAMED_INSURED`. Weakest on 777: `AI_MISSING` 0.912, `FORM_MISSING`
+0.944. Do not start a mix until #12 writes the slice.
 
-sft-ded slice vs limithi: HIGHER FPs 51→15 (swap FPs 40→6). The mix
-fixed the sign error and overall/precision; it did not teach the 34
-HIGHER misses. Do not boost HIGHER alone (that brought the 40 FPs).
-Do not undistinguished gold mix. Next bet is class-conditional ReST-EM
-on those 34 HIGHER FNs (#3) or a HIGHER-recall mix that **keeps** LOWER
-replay so 0.897 does not collapse.
-
-#12 stays blocked (DED rec gate not cleared).
+#3 ReST-EM is a later lever, not this pass.
 
 ### #11 result (2026-08-22) — do not publish
 
@@ -256,8 +260,9 @@ candidate.
 
 ### Prior: deductible direction (issues #10–#11)
 
-Numeric reading is published (`sft-limithi` / Hub `caiotheodoro/suture-8b`).
-The remaining hole was **sign**, not unread digits.
+Numeric reading was published as `sft-limithi` (Hub then
+`caiotheodoro/suture-8b`). The remaining hole was **sign**, not unread
+digits.
 
 limithi 777 `numeric-slice` (gold `benchmark.jsonl`, pred
 `eval/sft-limithi-bench777.jsonl`):
@@ -297,7 +302,7 @@ Do not overwrite limithi or Hub until every row holds.
 
 sft-numeric missed LIMIT_HIGHER 0.35 (0.309). Seed-17 LIMIT_HIGHER mix
 n=2720 + one epoch → `/checkpoints/sft-limithi/final`. All gates held.
-Restem weights kept; eval default is limithi. Hub:
+Restem weights kept; eval default was limithi. Hub:
 https://huggingface.co/caiotheodoro/suture-8b
 
 | split | restem new | numeric | **limithi** | gate |
@@ -323,16 +328,17 @@ https://huggingface.co/caiotheodoro/suture-8b
 
 ## Hugging Face
 
-**Uploaded 2026-08-21:** [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b)
-is `sft-limithi` (not restem). Card is `docs/MODEL_CARD.md`.
+**Uploaded 2026-08-22:** [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b)
+is `sft-dedhi` (was limithi). Card is `docs/MODEL_CARD.md`.
 
 Published:
 
 - `adapter_model.safetensors` + `adapter_config.json` + tokenizer /
-  processor files from `/checkpoints/sft-limithi/final` (≈200MB). Base
+  processor files from `/checkpoints/sft-dedhi/final` (≈200MB). Base
   `Qwen/Qwen3-VL-8B-Instruct` (Apache-2.0).
-- Honest 777 **0.839 / 0.893 / 0.870 / 1.0**, Luna 0.373, DED holes,
-  citation EM is gold-clone, synthetic forge not carrier documents.
+- Honest 777 **0.959 / 0.969 / 0.956 / 1.0**, Luna 0.373, HIGH 0.969
+  not 1.00, citation EM is gold-clone, synthetic forge not carrier
+  documents.
 
 Do not publish:
 

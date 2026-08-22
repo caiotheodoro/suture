@@ -610,3 +610,23 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Mix: `train_dedhi.jsonl` n=5120 (pool-23 1200 + train_ded replay).
   leakprobe 0/80 and 0/1000. dry-build n=5120. Modal
   `ap-jcKxWhOr4Z1gXRMdIiQUA2` `fc-01M0M60GTRYSM9EZP1YSG9PRSE`.
+
+## 2026-08-22 — Publish sft-dedhi; 0.95 rec/prec hold; HIGH 0.969
+- Decision: Point `cloud/modal_eval.py` and Hub `caiotheodoro/suture-8b`
+  at `/checkpoints/sft-dedhi/final`. Leave `sft-limithi/final` and
+  `sft-ded/final` on the volume. Do not start #12 in this pass. Do not
+  claim HIGH 1.00.
+- Rationale: All #13 777 gates held. DED_HIGHER rec 0.507→**0.957**
+  (FN 34→3). DED_LOWER 0.897→**0.989**. HIGHER prec 0.700→**0.846**.
+  Swap FPs are gone (12 HIGHER FPs are OTHER/PASS, zero gold LOWER).
+  Overall 0.959 / 0.969 / 0.956 / 1.0. Val n=80 was 1.000 / 1.000 /
+  0.970 with DED_HIGHER gold n=0, so 777 was the class test. CONTRACTS
+  0.95 rec and 0.95 prec now hold; HIGH 0.969 is the remaining bar.
+- Evidence: `/checkpoints/eval/sft-dedhi-val.jsonl` n=80
+  `ap-2VBHGTeCRo86SuOWkyS9jN` `fc-01M0N0HW694JW10D8TN9SDQH86`.
+  `/checkpoints/eval/sft-dedhi-bench777.jsonl` n=1000
+  `ap-XT2Il2eu1Dn06iplQwmRCz` `fc-01M0N25Y2BCJNJW0TMK8YTQMSK`. Train
+  1280 steps `sft-dedhi/final`.
+- Alternatives rejected: (a) keep limithi on Hub because HIGH is not
+  1.00 — written #13 gates were the publish rule; (b) overwrite
+  limithi/sft-ded weights; (c) start #12 in the same pass.

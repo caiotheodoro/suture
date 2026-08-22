@@ -4,14 +4,13 @@
 27B is opt-in) on Modal/GCP so it beats frontier models at insurance
 policy-issuance QC.**
 
-**Current (2026-08-21):** published adapter is QLoRA
-`/checkpoints/sft-limithi/final`, also on Hugging Face as
+**Current (2026-08-22):** published adapter is QLoRA
+`/checkpoints/sft-dedhi/final`, also on Hugging Face as
 [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b).
-Seed-777 n=1000 (split-line render) severity-weighted recall **0.839** /
-HIGH 0.893 / precision 0.870 / parse 1.0. LIMIT_LOWER 0.753 /
-LIMIT_HIGHER 0.716 / DEDUCTIBLE_HIGHER 0.507. Prior restem 0.622 was old
-one-line pixels; restem on this render is 0.634. This is a satisfactory
-baseline, not the contract. CONTRACTS still wants 0.95. Numbers:
+Seed-777 n=1000 (split-line render) severity-weighted recall **0.959** /
+HIGH 0.969 / precision 0.956 / parse 1.0. DEDUCTIBLE_HIGHER **0.957** /
+DEDUCTIBLE_LOWER 0.989. CONTRACTS 0.95 rec/prec hold; HIGH 1.00 is still
+open. Prior limithi was 0.839 / 0.893 / 0.870. Numbers:
 `docs/BENCHMARK.md`, `docs/HANDOFF.md`, `docs/MODEL_CARD.md`.
 
 Two documents go in — the underwriting submission (ACORD binder / quote) and
