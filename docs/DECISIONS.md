@@ -455,3 +455,62 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) keep weights private — fights the public
   methodology stance; (b) upload merged 8B now — 16GB, not needed;
   (c) upload forge JSONL — regenerable, gitignored on purpose.
+
+## 2026-08-21 — Next loop: split-line numeric render + seed-13 gold mix
+- Decision: Keep `sft-restem` published. Attack LIMIT_*/DEDUCTIBLE_HIGHER
+  by splitting coverage `limit` and `deductible` onto separate larger
+  type lines (5% LIMIT hard tail unchanged) and training a gold mix
+  `forge/data/train_numeric.jsonl` (seed 13 n=1200, `--boost-frac` 0.5
+  on those three types, plus seed-7 `train.jsonl` replay). Local path
+  is `make numeric-local` / `--dry-build`. Adapter target
+  `/checkpoints/sft-numeric/final`. Do not overwrite restem until 777
+  gates. Eval re-renders, so val/777 need a restem-on-new-render control.
+- Rationale: Restem 777 slice is misses across every difficulty decile,
+  not only the 5% tail. LIMIT_LOWER FNs are 42 large-delta vs 24 near-miss
+  0.95; DEDUCTIBLE_HIGHER is always ×2. Cramped `limit X / ded Y` lines
+  and PASS (80 numeric FNs with no extra types) beat another gold clone.
+- Evidence: `numeric-slice` on `benchmark.jsonl` +
+  `eval-sft-restem-bench777.jsonl`: LIMIT_LOWER rec 0.143 / LIMIT_HIGHER
+  0.198 / DEDUCTIBLE_HIGHER 0.072. Mix 1520, leakprobe 0/80 val and
+  0/1000 777, dry-build n=1520. Forge 31 + model 82 pytest.
+- Alternatives rejected: (a) train on 777; (b) change `_limit_mult`
+  hard tail; (c) GPU SFT before local slice + leakprobe.
+
+## 2026-08-21 — sft-numeric: do not publish (LIMIT_HIGHER 0.309 < 0.35)
+- Decision: Keep published adapter `/checkpoints/sft-restem/final`. Leave
+  `/checkpoints/sft-numeric/final` on the volume as an unpublished
+  candidate. Do not retarget `modal_eval` default. Do not overwrite
+  restem. Do not call 777 0.788 a publish.
+- Rationale: Written gates were all-or-nothing. Overall 777 recall 0.788
+  and LIMIT_LOWER 0.740 / DEDUCTIBLE_HIGHER 0.522 cleared; LIMIT_HIGHER
+  0.309 missed 0.35 (~3 extra TPs on gold n=81). Publishing would move
+  the default while the class this loop named still fails its own bar.
+  Restem-on-new-render 777 is 0.634 — the split-line PNG did not tank
+  restem on 777 (val did: 0.820 → 0.775). Numeric SFT recovered val to
+  0.844 and lifted the two classes that had gold there.
+- Evidence: Train `ap-MmQpgNsbxWa81sQT3Ml2Ry` 380/380 loss 3.63.
+  Val n=80 numeric 0.844 / HIGH 0.793 / prec 0.848 vs restem-newrender
+  0.775 / 0.828 / 0.746; LIMIT_LOWER 1.00 (was 0) LIMIT_HIGHER 0.875
+  (was 0.25). 777 numeric `eval/sft-numeric-bench777.jsonl` 0.788 /
+  HIGH 0.854 / prec 0.805 / parse 1.0 vs restem-newrender
+  `eval/sft-restem-bench777-newrender.jsonl` 0.634 / 0.795 / 0.704.
+  LIMIT_HIGHER 0.111 → 0.309. leakprobe mix still 0 vs val and 777.
+- Alternatives rejected: (a) publish anyway because 0.788 > 0.70;
+  (b) second epoch before recording the miss; (c) train on 777 to
+  push LIMIT_HIGHER over 0.35.
+
+## 2026-08-21 — Publish sft-limithi (LIMIT_HIGHER 0.716 cleared 0.35)
+- Decision: Point `cloud/modal_eval.py` default at
+  `/checkpoints/sft-limithi/final`. Do not overwrite `sft-restem/final`.
+  Do not upload Hugging Face in this pass. 777 gates all held on the
+  split-line render.
+- Rationale: Seed-17 LIMIT_HIGHER-boosted mix (n=2720, leakprobe 0)
+  continued `sft-numeric` one epoch. Val 0.915 and LIMIT_HIGHER 1.00/8
+  cleared the fail-fast. 777 recall 0.839 / LIMIT_LOWER 0.753 /
+  LIMIT_HIGHER 0.716 / DEDUCTIBLE_HIGHER 0.507 / parse 1.0 / prec 0.870.
+  First 777 job died at 183/1000 (6h timeout); resume scored the rest.
+- Evidence: `/checkpoints/eval/sft-limithi-bench777.jsonl` n=1000;
+  val JSONL `sft-limithi-val.jsonl`; train `ap-zBjOc8UwwlJuOeXxY5LG3k`
+  680 steps; eval resume `ap-1S29Vr1cMQ4pRYsEn80kz1`.
+- Alternatives rejected: (a) keep restem published after 0.716;
+  (b) overwrite restem path; (c) publish sft-numeric at LIMIT_HIGHER 0.309.

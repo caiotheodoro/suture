@@ -5,10 +5,11 @@
 policy-issuance QC.**
 
 **Current (2026-08-21):** published adapter is QLoRA
-`/checkpoints/sft-restem/final`. Seed-777 n=1000 severity-weighted recall
-**0.622** / HIGH 0.756 / precision 0.691 / parse 1.0, vs Luna 0.373 and
-8B base 0.098. CONTRACTS still wants 0.95; LIMIT_*/DEDUCTIBLE_HIGHER are
-the remaining hole. Numbers and next loop: `docs/BENCHMARK.md`,
+`/checkpoints/sft-limithi/final`. Seed-777 n=1000 (split-line render)
+severity-weighted recall **0.839** / HIGH 0.893 / precision 0.870 /
+parse 1.0. LIMIT_LOWER 0.753 / LIMIT_HIGHER 0.716 / DEDUCTIBLE_HIGHER
+0.507. Prior restem 0.622 was old one-line pixels; restem on this render
+is 0.634. CONTRACTS still wants 0.95. Numbers: `docs/BENCHMARK.md`,
 `docs/HANDOFF.md`.
 
 Two documents go in — the underwriting submission (ACORD binder / quote) and

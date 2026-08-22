@@ -30,7 +30,23 @@ commit `.env`, adapters, or `*.jsonl`.
 
 ---
 
-## Published model (loop closed 2026-08-21)
+## Published model (2026-08-21 limithi)
+
+**Adapter:** `/checkpoints/sft-limithi/final` on Modal volume
+`suture-checkpoints`. Do **not** overwrite `sft-restem/final`.
+Base: `Qwen/Qwen3-VL-8B-Instruct`. 4-bit QLoRA, 384px, thinking off.
+Chain: `sft-vl` → `sft-distill` → `sft-restem` → `sft-numeric` →
+`sft-limithi`. Eval default in `cloud/modal_eval.py` is this adapter.
+
+Seed-777 (split-line render) n=1000: recall **0.839** / HIGH 0.893 /
+prec 0.870 / parse 1.0 / FP/task 0.118. LIMIT_LOWER **0.753** /
+LIMIT_HIGHER **0.716** / DEDUCTIBLE_HIGHER **0.507**. Val n=80: 0.915 /
+0.897 / 0.923. JSONL `/checkpoints/eval/sft-limithi-bench777.jsonl`.
+
+CONTRACTS still 0.95. Restem weights stay on the volume (old-pixel 777
+0.622; split-line 0.634).
+
+## Previous published (restem, loop closed earlier 2026-08-21)
 
 **Adapter:** `/checkpoints/sft-restem/final` on Modal volume
 `suture-checkpoints`. Also on S3
@@ -49,7 +65,10 @@ when the local client exits.
 
 | Model | Recall | HIGH | Prec | Parse | FP/task |
 |---|---:|---:|---:|---:|---:|
-| **sft-restem (published)** | **0.622** | **0.756** | **0.691** | **1.0** | **0.247** |
+| **sft-limithi (published, split-line)** | **0.839** | **0.893** | **0.870** | **1.0** | **0.118** |
+| sft-numeric (split-line) | 0.788 | 0.854 | 0.805 | 1.0 | 0.176 |
+| restem split-line | 0.634 | 0.795 | 0.704 | 1.0 | 0.231 |
+| sft-restem *old pixels* | 0.622 | 0.756 | 0.691 | 1.0 | 0.247 |
 | sft-distill | 0.604 | 0.733 | 0.665 | 1.0 | 0.269 |
 | GPT-5.6 Luna zero-shot | 0.373 | 0.388 | 0.344 | 0.972 | — |
 | sft-vl | 0.163 | 0.171 | 0.244 | 0.924 | 0.526 |
@@ -63,7 +82,10 @@ JSONL: `/checkpoints/eval/sft-restem-bench777.jsonl`
 
 | Model | Recall | HIGH | Prec | Parse | FP/task |
 |---|---:|---:|---:|---:|---:|
-| **sft-restem** | **0.820** | **0.862** | **0.785** | **1.0** | 0.175 |
+| **sft-limithi (split-line)** | **0.915** | **0.897** | **0.923** | **1.0** | 0.062 |
+| sft-numeric (split-line) | 0.844 | 0.793 | 0.848 | 1.0 | 0.125 |
+| restem split-line | 0.775 | 0.828 | 0.746 | 1.0 | 0.200 |
+| sft-restem *old pixels* | 0.820 | 0.862 | 0.785 | 1.0 | 0.175 |
 | sft-distill | 0.799 | 0.862 | 0.658 | 1.0 | 0.312 |
 | rlvr-g8 | 0.770 | 0.862 | 0.687 | 1.0 | 0.262 |
 
@@ -244,6 +266,21 @@ best-or-gold, one epoch. Do not resample NAMED_INSURED.
 **E. GRPO last, and not on L4 G=8 from this stack.** Only after numeric
 listing exists on val. Needs a GPU that holds G≥8 without the R3 val
 drop. Outcome-oracle only; no PRM.
+
+### Numeric loop result (2026-08-21) — published as sft-limithi
+
+sft-numeric missed LIMIT_HIGHER 0.35 (0.309). Seed-17 LIMIT_HIGHER mix
+n=2720 + one epoch → `/checkpoints/sft-limithi/final`. All gates held.
+Restem weights kept; eval default is limithi.
+
+| split | restem new | numeric | **limithi** | gate |
+|---|---:|---:|---:|---|
+| val n=80 recall | 0.775 | 0.844 | **0.915** | ≥0.820 pass |
+| 777 recall | 0.634 | 0.788 | **0.839** | ≥0.70 pass |
+| 777 LIMIT_LOWER | 0.078 | 0.740 | **0.753** | ≥0.35 pass |
+| 777 LIMIT_HIGHER | 0.111 | 0.309 | **0.716** | ≥0.35 pass |
+| 777 DEDUCTIBLE_HIGHER | 0.087 | 0.522 | **0.507** | ≥0.35 pass |
+| 777 parse / prec | 1.0 / 0.704 | 1.0 / 0.805 | **1.0 / 0.870** | pass |
 
 ### Out of scope for the next loop
 
