@@ -556,3 +556,17 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   dry-build n=3920. Modal `ap-5n4OCpsVn5yKxj1hOautQd`
   `fc-01M0KH6G39E5CZ0RDE19WG4BHJ`. Recipe `cloud/local_ded.sh` / bea4b19.
 - Alternatives rejected: (a) DED_HIGHER-only boost; (b) local GPU SFT.
+
+## 2026-08-22 — sft-ded val n=80 cleared; 777 started
+- Decision: Do not publish. Do not overwrite limithi or Hub. Run seed-777
+  on `/checkpoints/sft-ded/final`. Val gates held; val DED_HIGHER gold
+  n=0 so 777 is the class test.
+- Rationale: Val recall 0.922 ≥ 0.900, HIGH 0.897 ≥ 0.880, parse 1.0,
+  prec 0.952 (limithi val was 0.915 / 0.897 / 0.923). HIGH did not drop.
+- Evidence: `/checkpoints/eval/sft-ded-val.jsonl` n=80
+  `ap-C0zWy5pe08C4W1FrdRJFSS` `fc-01M0KT23HJ54BG4SY012E4G2WB`. Train
+  980 steps `sft-ded/final`.
+- Alternatives rejected: (a) 777 before recording val; (b) publish on
+  val alone; (c) start #12 in parallel.
+- 777 job: `ap-lVJFgSbDMzfPKy88n6XAJ0`
+  `fc-01M0KTTEEJG8BYR47VZ9W0TSMM` → `/checkpoints/eval/sft-ded-bench777.jsonl`.
