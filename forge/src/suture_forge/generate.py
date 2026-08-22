@@ -190,10 +190,26 @@ def generate_pair(rng: random.Random,
     return binder, policy, inj
 
 
+def choose_injections(rng: random.Random, n_discrepancies: int,
+                      boost_types: tuple | list = (),
+                      boost_frac: float = 0.0) -> list[DiscrepancyType]:
+    """Uniform over ALL, or force one boosted type with probability boost_frac."""
+    if n_discrepancies <= 0:
+        return []
+    boosted = list(boost_types)
+    if boosted and rng.random() < boost_frac:
+        inj = [rng.choice(boosted)]
+        while len(inj) < n_discrepancies:
+            inj.append(DiscrepancyType(rng.choice(ALL)))
+        return inj
+    return [DiscrepancyType(rng.choice(ALL)) for _ in range(n_discrepancies)]
+
+
 def task(rng: random.Random, seed: int, n_discrepancies: int = 1,
-         difficulty: float = 0.5, max_tries: int = 12) -> Task:
+         difficulty: float = 0.5, max_tries: int = 12,
+         boost_types: tuple | list = (), boost_frac: float = 0.0) -> Task:
     for _ in range(max_tries):
-        inj = [DiscrepancyType(rng.choice(ALL)) for _ in range(n_discrepancies)]
+        inj = choose_injections(rng, n_discrepancies, boost_types, boost_frac)
         binder, policy, injected = generate_pair(rng, inj, difficulty)
         if oracle_gate(binder, policy, injected):
             task_id = f"pol-{seed}-{rng.randint(0, 10**9):09d}"
@@ -242,7 +258,9 @@ def _doc_lines(obj: Binder | Policy, title: str, difficulty: float = 0.5,
     lines.append("Coverages:")
     for cov, c in obj.coverages.items():
         label = DECOY_ALIASES.get(cov, cov) if cov in alias else cov
-        lines.append(f"{label}: limit {c.limit:g} / ded {c.deductible:g}")
+        lines.append(f"{label}:")
+        lines.append(f"  limit {c.limit:g}")
+        lines.append(f"  deductible {c.deductible:g}")
     lines.append("Forms:")
     lines.extend(obj.forms)
     for ai in obj.additional_insureds:
@@ -258,7 +276,8 @@ def render_doc(obj: Binder | Policy, title: str, difficulty: float = 0.5,
     small = ImageFont.load_default(size=14)
     y = 20
     for i, line in enumerate(_doc_lines(obj, title, difficulty, task_id)):
-        use, step = (font, 22) if i == 0 else (small, 16)
+        numeric = line.strip().startswith("limit ") or line.strip().startswith("deductible ")
+        use, step = (font, 22) if i == 0 or numeric else (small, 16)
         d.text((20, y), line, fill="black", font=use)
         y += step
     img = _augment_png(img, difficulty, task_id)

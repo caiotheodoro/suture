@@ -149,3 +149,36 @@ def predicted_from_eval_row(row: dict) -> Verdict | None:
             continue
     verdict = obj.get("verdict") if obj.get("verdict") in ("PASS", "FLAG") else "FLAG"
     return V(verdict=verdict, discrepancies=discs)
+
+
+NUMERIC_SLICE_CLASSES = (
+    DiscrepancyType.LIMIT_LOWER,
+    DiscrepancyType.LIMIT_HIGHER,
+    DiscrepancyType.DEDUCTIBLE_HIGHER,
+)
+
+
+def numeric_error_slice(tasks, pred_by_id: dict,
+                        classes=NUMERIC_SLICE_CLASSES) -> dict[str, dict]:
+    """TP/FN/FP plus FN difficulty decile for numeric classes. Diagnosis only."""
+    out: dict[str, dict] = {}
+    for cls in classes:
+        tp = fn = fp = 0
+        fn_decile: dict[int, int] = {}
+        for t in tasks:
+            gold_has = cls in types_of(t.expected)
+            pred = pred_by_id.get(t.task_id)
+            pred_has = pred is not None and cls in types_of(pred)
+            if gold_has and pred_has:
+                tp += 1
+            elif gold_has and not pred_has:
+                fn += 1
+                dec = min(9, int(t.difficulty * 10))
+                fn_decile[dec] = fn_decile.get(dec, 0) + 1
+            elif pred_has and not gold_has:
+                fp += 1
+        out[cls.value] = {
+            "tp": tp, "fn": fn, "fp": fp, "fn_decile": fn_decile,
+        }
+    return out
+

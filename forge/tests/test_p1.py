@@ -368,3 +368,80 @@ def test_class_report_cli_joins_gold_and_eval(tmp_path: Path):
                               "--pred", str(eval_path)])
     assert res.exit_code == 0, res.output
     assert gold_t.expected.discrepancies[0].type.value in res.output
+
+
+NUMERIC = (
+    DiscrepancyType.LIMIT_LOWER,
+    DiscrepancyType.LIMIT_HIGHER,
+    DiscrepancyType.DEDUCTIBLE_HIGHER,
+)
+
+
+def test_coverage_limit_and_deductible_are_separate_lines():
+    binder = Binder(
+        named_insured="Acme", effective_date="2026-09-01",
+        expiration_date="2027-09-01", premium=1000,
+        coverages={"property": Coverage(limit=250000, deductible=1000)},
+        forms=["CP 00 10"],
+    )
+    lines = generate._doc_lines(binder, "BINDER", 0.0, "tid-split")
+    joined = " | ".join(lines)
+    assert "limit 250000 / ded" not in joined
+    assert "limit 250000 / deductible" not in joined
+    limit_i = next(i for i, ln in enumerate(lines) if "limit 250000" in ln)
+    ded_i = next(i for i, ln in enumerate(lines) if "deductible 1000" in ln)
+    assert limit_i != ded_i
+
+
+def test_limit_hard_tail_multiplier_stays_five_percent():
+    assert generate._limit_mult(0.6, True) == 0.95
+    assert generate._limit_mult(0.6, False) == 1.05
+    assert generate._limit_mult(0.2, True) == 0.8
+
+
+def test_choose_injections_boost_always_hits_numeric_when_frac_one():
+    rng = random.Random(0)
+    hits = 0
+    for _ in range(40):
+        inj = generate.choose_injections(rng, 1, boost_types=NUMERIC, boost_frac=1.0)
+        assert len(inj) == 1
+        if inj[0] in NUMERIC:
+            hits += 1
+    assert hits == 40
+    empty = generate.choose_injections(rng, 0, boost_types=NUMERIC, boost_frac=1.0)
+    assert empty == []
+
+
+def test_pilot_boost_types_raises_numeric_share(tmp_path: Path):
+    from click.testing import CliRunner
+    from suture_forge.cli import cli, _load
+
+    runner = CliRunner()
+    out = tmp_path / "boost.jsonl"
+    res = runner.invoke(cli, [
+        "pilot", "--seed", "13", "--n", "80", "--out", str(out),
+        "--boost-types", "LIMIT_LOWER,LIMIT_HIGHER,DEDUCTIBLE_HIGHER",
+        "--boost-frac", "1.0",
+    ])
+    assert res.exit_code == 0, res.output
+    tasks = _load(str(out))
+    flag = [t for t in tasks if t.expected.verdict == "FLAG"]
+    assert flag
+    boosted = sum(1 for t in flag if any(d.type in NUMERIC for d in t.expected.discrepancies))
+    assert boosted / len(flag) >= 0.85
+
+
+def test_numeric_slice_counts_fn_by_difficulty():
+    from suture_forge.score import numeric_error_slice, predicted_from_eval_row
+
+    gold = generate.task(
+        random.Random(4), seed=4, n_discrepancies=1, difficulty=0.9,
+        boost_types=(DiscrepancyType.LIMIT_LOWER,), boost_frac=1.0)
+    assert any(d.type == DiscrepancyType.LIMIT_LOWER for d in gold.expected.discrepancies)
+    cls = DiscrepancyType.LIMIT_LOWER.value
+    pred_row = {"task_id": gold.task_id, "predicted": {"verdict": "PASS", "discrepancies": []}}
+    table = numeric_error_slice([gold], {gold.task_id: predicted_from_eval_row(pred_row)})
+    assert cls in table
+    assert table[cls]["fn"] == 1
+    assert table[cls]["tp"] == 0
+    assert 9 in table[cls]["fn_decile"] or (gold.difficulty >= 0.9 and table[cls]["fn"] == 1)

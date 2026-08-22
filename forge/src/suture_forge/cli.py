@@ -42,14 +42,25 @@ def cli():
     pass
 
 
+def _parse_types(raw: str):
+    from .schema import DiscrepancyType
+    return tuple(DiscrepancyType(x.strip()) for x in raw.split(",") if x.strip())
+
+
 @cli.command()
 @click.option("--seed", default=7)
 @click.option("--n", default=400)
 @click.option("--out", default="data/pilot.jsonl")
-def pilot(seed: int, n: int, out: str) -> None:
+@click.option("--boost-types", default="",
+              help="Comma DiscrepancyType ids to oversample on FLAG tasks")
+@click.option("--boost-frac", default=0.0, type=float,
+              help="P(force one boosted type) when n_discrepancies>0")
+def pilot(seed: int, n: int, out: str, boost_types: str, boost_frac: float) -> None:
     rng = random.Random(seed)
+    boosted = _parse_types(boost_types)
     tasks = [task(rng, seed, n_discrepancies=rng.choice([0, 1, 1, 2]),
-                  difficulty=round(rng.random(), 2)) for _ in range(n)]
+                  difficulty=round(rng.random(), 2),
+                  boost_types=boosted, boost_frac=boost_frac) for _ in range(n)]
     _dump(tasks, out)
     n_flag = sum(1 for t in tasks if t.expected.verdict == "FLAG")
     click.echo(f"wrote {n} tasks to {out} ({n_flag} FLAG)")
@@ -143,6 +154,27 @@ def class_report(gold: str, pred: str) -> None:
     for name, row in table.items():
         click.echo(f"{name:22} {row['gold_n']:5d} {row['pred_n']:5d} "
                    f"{row['fp']:5d} {row['recall']:6.3f} {row['precision']:6.3f}")
+
+
+@cli.command("numeric-slice")
+@click.option("--gold", required=True, help="Forge Task JSONL")
+@click.option("--pred", required=True, help="Eval JSONL with task_id + predicted")
+def numeric_slice_cmd(gold: str, pred: str) -> None:
+    """LIMIT_*/DEDUCTIBLE_HIGHER FN/FP by difficulty. Never trains."""
+    from .score import numeric_error_slice, predicted_from_eval_row
+
+    gold_tasks = _load(gold)
+    by_id = {}
+    with open(pred) as f:
+        for line in f:
+            if line.strip():
+                row = json.loads(line)
+                by_id[row["task_id"]] = predicted_from_eval_row(row)
+    table = numeric_error_slice(gold_tasks, by_id)
+    click.echo(f"{'type':22} {'tp':>5} {'fn':>5} {'fp':>5}  fn_decile")
+    for name, row in table.items():
+        dec = ",".join(f"{k}:{v}" for k, v in sorted(row["fn_decile"].items()))
+        click.echo(f"{name:22} {row['tp']:5d} {row['fn']:5d} {row['fp']:5d}  {dec}")
 
 
 if __name__ == "__main__":
