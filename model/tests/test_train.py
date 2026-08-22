@@ -163,3 +163,15 @@ def test_attach_tokenizer_tokens_copies_pad():
     attach_tokenizer_tokens(proc)
     assert proc.pad_token == "<pad>"
     assert proc.eos_token == "</s>"
+
+
+def test_train_dry_build_skips_torch(task_file: Path, tmp_path: Path):
+    before = set(sys.modules)
+    result = train(data=str(task_file), dry_build=True, out=str(tmp_path / "sft"))
+    assert result.startswith("DRY BUILD OK")
+    assert "torch" not in sys.modules or "torch" in before
+
+
+def test_parse_args_dry_build():
+    args = parse_args(["--data", "x.jsonl", "--dry-build", "--out", "/tmp/sft"])
+    assert args.dry_build is True

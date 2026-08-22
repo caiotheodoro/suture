@@ -6,6 +6,7 @@ before any torch import (the cloud empty-dataset bug).
 
 Usage:
   python -m suture_model.train --data forge/data/train.jsonl --smoke
+  python -m suture_model.train --data forge/data/train.jsonl --dry-build
   python -m suture_model.train --data forge/data/train.jsonl --epochs 3 \
       --out /checkpoints/sft
 """
@@ -132,7 +133,8 @@ def _load_vl_model(model_id: str, bnb):
 def train(smoke: bool = False, epochs: int = 2,
           data: str = "forge/data/train.jsonl", out: str = "/checkpoints/sft",
           resume: str = "", max_tasks: int | None = None,
-          model: str = "", image_max_side: int | None = None) -> str:
+          model: str = "", image_max_side: int | None = None,
+          dry_build: bool = False) -> str:
     """QLoRA SFT on the forge dataset. Returns the adapter path.
 
     Heavy imports are lazy so `python -m suture_model.train --help` and
@@ -150,6 +152,8 @@ def train(smoke: bool = False, epochs: int = 2,
         side = SMOKE_IMAGE_MAX_SIDE if smoke else IMAGE_MAX_SIDE
     rows = make_dataset(records, image_max_side=side)
     _log.info("built %d records from %s", len(records), data)
+    if dry_build:
+        return f"DRY BUILD OK n={len(rows)} out={out}"
 
     from datasets import Dataset
     from transformers import AutoProcessor, BitsAndBytesConfig
@@ -219,6 +223,8 @@ def parse_args(argv: list[str] | None = None):
                     help="HF id (default: Qwen/Qwen3-VL-8B-Instruct)")
     ap.add_argument("--image-max-side", type=int, default=-1,
                     help="PNG thumb; 0 = native 640; omit = 384")
+    ap.add_argument("--dry-build", action="store_true",
+                    help="Build records locally; skip torch/GPU")
     return ap.parse_args(argv)
 
 
@@ -228,7 +234,8 @@ def main() -> None:
     side = None if args.image_max_side < 0 else args.image_max_side
     result = train(smoke=args.smoke, epochs=args.epochs, data=args.data,
                    out=args.out, resume=args.resume, max_tasks=args.max_tasks,
-                   model=args.model, image_max_side=side)
+                   model=args.model, image_max_side=side,
+                   dry_build=args.dry_build)
     print(result)
 
 
