@@ -9,6 +9,7 @@ Citation EM on SFT rows is gold-string cloning, not the money metric.
 | Model | Severity-w. recall | HIGH recall | Precision | Parse | Citation |
 |---|---|---|---|---|---|
 | **`/checkpoints/sft-limithi/final` (published)** | **0.839** | **0.893** | **0.870** | **1.0** | 0.999 |
+| sft-ded (unpublished; DED_HIGHER rec 0.507 missed 0.70) | 0.886 | 0.913 | 0.941 | 1.0 | 1.000 |
 | sft-numeric (unpublished) | 0.788 | 0.854 | 0.805 | 1.0 | 0.997 |
 | restem on split-line render | 0.634 | 0.795 | 0.704 | 1.0 | 1.000 |
 | ReST-EM restem *old pixels* | 0.622 | 0.756 | 0.691 | 1.0 | 0.998 |
@@ -19,6 +20,8 @@ Citation EM on SFT rows is gold-string cloning, not the money metric.
 | Qwen3.8-2.4T-A95B | — | — | — | — | not run |
 | DeepSeek v4-flash | — | — | — | — | text-only API |
 
+sft-ded: `/checkpoints/eval/sft-ded-bench777.jsonl`
+(`ap-lVJFgSbDMzfPKy88n6XAJ0`). Not published.
 limithi: `/checkpoints/eval/sft-limithi-bench777.jsonl` (resume
 ap-1S29Vr1cMQ4pRYsEn80kz1; first pass died at 183/1000).
 numeric: `/checkpoints/eval/sft-numeric-bench777.jsonl`.
@@ -38,7 +41,8 @@ Not the seed-777 benchmark. Same scorer. Adapter is Qwen3-VL-8B QLoRA.
 
 | Model | Severity-w. recall | HIGH recall | Precision | Parse | Citation |
 |---|---|---|---|---|---|
-| **`sft-limithi` (split-line)** | **0.915** | **0.897** | **0.923** | **1.0** | 1.0 |
+| sft-ded (unpublished) | 0.922 | 0.897 | 0.952 | 1.0 | 1.0 |
+| **`sft-limithi` (split-line, published)** | **0.915** | **0.897** | **0.923** | **1.0** | 1.0 |
 | sft-numeric (split-line) | 0.844 | 0.793 | 0.848 | 1.0 | 1.0 |
 | restem (split-line) | 0.775 | 0.828 | 0.746 | 1.0 | 1.0 |
 | ReST-EM restem *old pixels* | 0.820 | 0.862 | 0.785 | 1.0 | 1.0 |
@@ -54,25 +58,25 @@ rlvr-g8 ap-vskpOPuUdreZ1pmo8AnZKL; SFT ap-DL3Cgan9qPOUwFfVdAictx;
 base ap-Kh7kMPmNYGZ0GP9Nyvm6FI; rlvr-50 ap-jGpEfd61MnJpMArgsdeJM5;
 rlvr-50b ap-ZGD41QvidqfeYVrDT1mRK1.
 
-## Seed-777 per-class (limithi vs numeric vs restem split-line)
+## Seed-777 per-class (limithi published vs sft-ded unpublished)
 
 Same gold `benchmark.jsonl`. Money metric is type recall, not citation.
 
-| Class | Restem new | Numeric | **Limithi rec** | Limithi prec |
+| Class | Limithi rec | Limithi prec | Ded rec | Ded prec |
 |---|---:|---:|---:|---:|
-| NAMED_INSURED | — | — | **1.000** | 1.000 |
-| AI_ADDED | — | — | **0.986** | 0.958 |
-| PREMIUM_MISMATCH | — | — | **0.965** | 0.911 |
-| COVERAGE_MISSING | — | — | **0.923** | 0.984 |
-| PERIOD_MISMATCH | — | — | **0.864** | 0.972 |
-| COVERAGE_ADDED | — | — | **0.863** | 0.984 |
-| FORM_MISSING | — | — | **0.845** | 0.845 |
-| FORM_ADDED | — | — | **0.844** | 0.903 |
-| AI_MISSING | — | — | **0.807** | 0.979 |
-| **LIMIT_LOWER** | 0.078 | 0.740 | **0.753** | 0.921 |
-| **LIMIT_HIGHER** | 0.111 | 0.309 | **0.716** | 0.690 |
-| **DEDUCTIBLE_HIGHER** | 0.087 | 0.522 | **0.507** | 0.407 |
-| DEDUCTIBLE_LOWER | — | — | 0.494 | 0.956 |
+| NAMED_INSURED | **1.000** | 1.000 | 1.000 | 1.000 |
+| AI_ADDED | **0.986** | 0.958 | 1.000 | 1.000 |
+| PREMIUM_MISMATCH | **0.965** | 0.911 | 0.988 | 0.966 |
+| COVERAGE_MISSING | **0.923** | 0.984 | 0.877 | 1.000 |
+| PERIOD_MISMATCH | **0.864** | 0.972 | 0.926 | 1.000 |
+| COVERAGE_ADDED | **0.863** | 0.984 | 0.918 | 0.985 |
+| FORM_MISSING | **0.845** | 0.845 | 0.887 | 0.955 |
+| FORM_ADDED | **0.844** | 0.903 | 0.870 | 0.848 |
+| AI_MISSING | **0.807** | 0.979 | 0.842 | 1.000 |
+| LIMIT_LOWER | **0.753** | 0.921 | 0.883 | 0.883 |
+| LIMIT_HIGHER | **0.716** | 0.690 | 0.802 | 0.903 |
+| **DEDUCTIBLE_HIGHER** | **0.507** | 0.407 | **0.507** | 0.700 |
+| DEDUCTIBLE_LOWER | 0.494 | 0.956 | 0.897 | 0.951 |
 
 Old-pixel restem vs distill class table is in git history / prior HANDOFF.
 

@@ -221,10 +221,43 @@ cd forge && PYTHONPATH=src uv run python -m suture_forge.cli class-report \
 
 ---
 
-## Next loop — deductible direction (issues #10–#12)
+## Next loop — DEDUCTIBLE_HIGHER FNs (sft-ded missed 0.70 rec)
+
+`#11` ran and **did not publish**. Hub and eval default stay
+`sft-limithi` / `caiotheodoro/suture-8b`.
+
+sft-ded 777: recall **0.886** / HIGH **0.913** / prec **0.941** / parse 1.0.
+DED_LOWER 0.494→**0.897**. DED_HIGHER prec 0.407→**0.700**. DED_HIGHER
+recall **0.507** (34 FN, same as limithi). That one gate failed.
+
+sft-ded slice vs limithi: HIGHER FPs 51→15 (swap FPs 40→6). The mix
+fixed the sign error and overall/precision; it did not teach the 34
+HIGHER misses. Do not boost HIGHER alone (that brought the 40 FPs).
+Do not undistinguished gold mix. Next bet is class-conditional ReST-EM
+on those 34 HIGHER FNs (#3) or a HIGHER-recall mix that **keeps** LOWER
+replay so 0.897 does not collapse.
+
+#12 stays blocked (DED rec gate not cleared).
+
+### #11 result (2026-08-22) — do not publish
+
+| gate | bar | sft-ded | |
+|---|---:|---:|---|
+| val recall / HIGH | ≥0.900 / ≥0.880 | 0.922 / 0.897 | pass |
+| 777 recall / prec | ≥0.86 / ≥0.90 | 0.886 / 0.941 | pass |
+| 777 HIGH / parse | ≥0.88 / 1.0 | 0.913 / 1.0 | pass |
+| DED_LOWER rec | ≥0.70 | **0.897** | pass |
+| DED_HIGHER prec | ≥0.70 | **0.700** | pass |
+| DED_HIGHER rec | ≥0.70 | **0.507** | **fail** |
+
+JSONL `/checkpoints/eval/sft-ded-bench777.jsonl`. Weights
+`/checkpoints/sft-ded/final` stay on the volume as an unpublished
+candidate.
+
+### Prior: deductible direction (issues #10–#11)
 
 Numeric reading is published (`sft-limithi` / Hub `caiotheodoro/suture-8b`).
-The remaining hole is **sign**, not unread digits.
+The remaining hole was **sign**, not unread digits.
 
 limithi 777 `numeric-slice` (gold `benchmark.jsonl`, pred
 `eval/sft-limithi-bench777.jsonl`):

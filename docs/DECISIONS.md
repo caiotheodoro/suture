@@ -570,3 +570,20 @@ CONTRACTS.md are fixed; revise only with measured evidence.
   val alone; (c) start #12 in parallel.
 - 777 job: `ap-lVJFgSbDMzfPKy88n6XAJ0`
   `fc-01M0KTTEEJG8BYR47VZ9W0TSMM` → `/checkpoints/eval/sft-ded-bench777.jsonl`.
+
+## 2026-08-22 — Do not publish sft-ded (DED_HIGHER rec 0.507 < 0.70)
+- Decision: Keep published adapter `/checkpoints/sft-limithi/final` and
+  Hub `caiotheodoro/suture-8b`. Leave `/checkpoints/sft-ded/final` on
+  the volume. Do not retarget `modal_eval`. Do not start #12. Do not
+  call 777 0.886 a publish.
+- Rationale: Written gates were all-or-nothing. Overall 0.886 / HIGH
+  0.913 / prec 0.941 / DED_LOWER 0.897 / DED_HIGHER prec 0.700 cleared;
+  DED_HIGHER recall stayed **0.507** (34 FN, identical to limithi). The
+  mix stopped the swap (HIGHER FPs 51→15, of which LOWER 40→6) and
+  taught LOWER. It did not catch the 34 true HIGHER misses. Publishing
+  would move the default while the class this loop named still fails.
+- Evidence: `/checkpoints/eval/sft-ded-bench777.jsonl` n=1000. Val
+  0.922 / 0.897 / 0.952. Train 980 steps.
+- Alternatives rejected: (a) publish anyway because overall/prec moved;
+  (b) Hub overwrite; (c) #12 in parallel; (d) HIGHER-only remixed
+  tonight without a new written recipe.
