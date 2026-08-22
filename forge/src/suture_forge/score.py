@@ -155,16 +155,35 @@ NUMERIC_SLICE_CLASSES = (
     DiscrepancyType.LIMIT_LOWER,
     DiscrepancyType.LIMIT_HIGHER,
     DiscrepancyType.DEDUCTIBLE_HIGHER,
+    DiscrepancyType.DEDUCTIBLE_LOWER,
 )
+
+_DED_OPPOSITE = {
+    DiscrepancyType.DEDUCTIBLE_HIGHER: DiscrepancyType.DEDUCTIBLE_LOWER,
+    DiscrepancyType.DEDUCTIBLE_LOWER: DiscrepancyType.DEDUCTIBLE_HIGHER,
+    DiscrepancyType.LIMIT_HIGHER: DiscrepancyType.LIMIT_LOWER,
+    DiscrepancyType.LIMIT_LOWER: DiscrepancyType.LIMIT_HIGHER,
+}
+
+
+def _fp_gold_label(expected: Verdict, cls: DiscrepancyType) -> str:
+    gold = types_of(expected)
+    if not gold:
+        return "PASS"
+    opposite = _DED_OPPOSITE.get(cls)
+    if opposite is not None and opposite in gold:
+        return opposite.value
+    return "OTHER"
 
 
 def numeric_error_slice(tasks, pred_by_id: dict,
                         classes=NUMERIC_SLICE_CLASSES) -> dict[str, dict]:
-    """TP/FN/FP plus FN difficulty decile for numeric classes. Diagnosis only."""
+    """TP/FN/FP plus FN difficulty decile and FP gold label. Diagnosis only."""
     out: dict[str, dict] = {}
     for cls in classes:
         tp = fn = fp = 0
         fn_decile: dict[int, int] = {}
+        fp_gold: dict[str, int] = {}
         for t in tasks:
             gold_has = cls in types_of(t.expected)
             pred = pred_by_id.get(t.task_id)
@@ -177,8 +196,11 @@ def numeric_error_slice(tasks, pred_by_id: dict,
                 fn_decile[dec] = fn_decile.get(dec, 0) + 1
             elif pred_has and not gold_has:
                 fp += 1
+                label = _fp_gold_label(t.expected, cls)
+                fp_gold[label] = fp_gold.get(label, 0) + 1
         out[cls.value] = {
             "tp": tp, "fn": fn, "fp": fp, "fn_decile": fn_decile,
+            "fp_gold": fp_gold,
         }
     return out
 

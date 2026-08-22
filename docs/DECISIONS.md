@@ -530,3 +530,18 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) wait for 0.95 before any Hub upload;
   (b) upload restem 0.622 under a restem id as the public model;
   (c) upload train JSONL.
+
+## 2026-08-21 — DED hole is direction swap, not unread digits
+- Decision: Do not start a `DEDUCTIBLE_HIGHER`-only boost. Next mix
+  (issue #11) must contrast `DEDUCTIBLE_LOWER` vs `DEDUCTIBLE_HIGHER`
+  vs PASS, continue `sft-limithi`, new path `/checkpoints/sft-ded/final`.
+- Rationale: limithi 777 `numeric-slice` shows 40/51 HIGHER FPs are gold
+  LOWER. HIGHER prec 0.407 is the precision gap. LOWER FPs are 2.
+  Generator DED is always ×2/÷2, so this is sign, not 5% pixels. Boosting
+  HIGHER alone would clone the swap.
+- Evidence: `benchmark.jsonl` + `eval/sft-limithi-bench777.jsonl` n=1000.
+  DED_HIGHER tp 35 fn 34 fp 51 (fp_gold LOWER 40, OTHER 11). DED_LOWER
+  tp 43 fn 44 fp 2. LIMIT_HIGHER has a milder swap (14/26 FPs are
+  LIMIT_LOWER).
+- Alternatives rejected: (a) native-640 first; (b) another LIMIT_HIGHER
+  mix; (c) SFT before writing this table.

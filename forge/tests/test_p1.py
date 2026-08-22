@@ -445,3 +445,35 @@ def test_numeric_slice_counts_fn_by_difficulty():
     assert table[cls]["fn"] == 1
     assert table[cls]["tp"] == 0
     assert 9 in table[cls]["fn_decile"] or (gold.difficulty >= 0.9 and table[cls]["fn"] == 1)
+
+
+def test_numeric_slice_ded_lower_and_fp_gold_labels():
+    from suture_forge.score import NUMERIC_SLICE_CLASSES, numeric_error_slice
+
+    assert DiscrepancyType.DEDUCTIBLE_LOWER in NUMERIC_SLICE_CLASSES
+    lower = generate.task(
+        random.Random(5), seed=5, n_discrepancies=1, difficulty=0.4,
+        boost_types=(DiscrepancyType.DEDUCTIBLE_LOWER,), boost_frac=1.0)
+    assert any(d.type == DiscrepancyType.DEDUCTIBLE_LOWER
+               for d in lower.expected.discrepancies)
+    blank = generate.task(
+        random.Random(6), seed=6, n_discrepancies=0, difficulty=0.3)
+    named = generate.task(
+        random.Random(8), seed=8, n_discrepancies=1, difficulty=0.2,
+        boost_types=(DiscrepancyType.NAMED_INSURED,), boost_frac=1.0)
+    higher_pred = Verdict(
+        verdict="FLAG", discrepancies=[_disc(DiscrepancyType.DEDUCTIBLE_HIGHER,
+                                            Severity.MEDIUM)])
+    table = numeric_error_slice(
+        [lower, blank, named],
+        {lower.task_id: higher_pred, blank.task_id: higher_pred,
+         named.task_id: higher_pred},
+    )
+    hi = table["DEDUCTIBLE_HIGHER"]
+    assert hi["fp"] == 3
+    assert hi["fp_gold"]["DEDUCTIBLE_LOWER"] == 1
+    assert hi["fp_gold"]["PASS"] == 1
+    assert hi["fp_gold"]["OTHER"] == 1
+    lo = table["DEDUCTIBLE_LOWER"]
+    assert lo["fn"] == 1
+    assert lo["tp"] == 0

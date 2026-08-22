@@ -221,64 +221,51 @@ cd forge && PYTHONPATH=src uv run python -m suture_forge.cli class-report \
 
 ---
 
-## Next loop — get closer to 0.95 (the hole is numeric)
+## Next loop — deductible direction (issues #10–#12)
 
-This loop taught the model to **list types that gold listed** (named
-insured, AI added, forms, period, premium). It did not teach it to
-**read a small number off a 384px declarations page**, especially a
-near-miss limit/deductible. Luna has the same hole. More gold-clone SFT
-on the same mix will not close CONTRACTS.
+Numeric reading is published (`sft-limithi` / Hub `caiotheodoro/suture-8b`).
+The remaining hole is **sign**, not unread digits.
 
-### Success (next loop, not 0.95 in one shot)
+limithi 777 `numeric-slice` (gold `benchmark.jsonl`, pred
+`eval/sft-limithi-bench777.jsonl`):
 
-Must all hold:
+| type | tp | fn | fp | fp_gold |
+|---|---:|---:|---:|---|
+| LIMIT_LOWER | 58 | 19 | 5 | LIMIT_HIGHER 4, OTHER 1 |
+| LIMIT_HIGHER | 58 | 23 | 26 | LIMIT_LOWER 14, OTHER 9, PASS 3 |
+| DEDUCTIBLE_HIGHER | 35 | 34 | 51 | **DEDUCTIBLE_LOWER 40**, OTHER 11 |
+| DEDUCTIBLE_LOWER | 43 | 44 | 2 | DEDUCTIBLE_HIGHER 2 |
 
-1. **No 777 in train.** leakprobe mix vs benchmark stays 0.
-2. **Val n=80 recall ≥ 0.820** (do not 777-eval a val regression).
-3. Seed-777 severity-weighted recall **≥ 0.70** (from 0.622).
-4. On seed-777, `LIMIT_LOWER`, `LIMIT_HIGHER`, and `DEDUCTIBLE_HIGHER`
-   recall **each ≥ 0.35** (from 0.14 / 0.20 / 0.07).
-5. Parse stays 1.0. Precision does not collapse below distill 0.665.
+**Diagnosis:** 40/51 `DEDUCTIBLE_HIGHER` FPs are gold `DEDUCTIBLE_LOWER`
+(direction swap). Not PASS hallucination, not 5% pixels (DED is always ×2).
+Do not boost HIGHER alone — that would feed the FP.
 
-0.95 overall / 1.00 HIGH is still the contract. Treat 0.70 + numeric
-0.35 as the *step* that proves we are reading numbers. A second loop
-after that can chase 0.95.
+Issues (strict order):
 
-If val class-recall on those three moves and 777 does not, it is seed
-overfit — stop, do not mix 777.
+1. [#10](https://github.com/caiotheodoro/suture/issues/10) slice — this table.
+2. [#11](https://github.com/caiotheodoro/suture/issues/11) contrastive DED SFT
+   on Modal L4, continue limithi → `/checkpoints/sft-ded/final`.
+3. [#12](https://github.com/caiotheodoro/suture/issues/12) HIGH only after DED
+   gates.
 
-### Attack (do in this order)
+### Success (issue #11, not 0.95 in one shot)
 
-**A. Confirm the miss is pixels, not taxonomy.** Sample restem 777
-false-negatives for LIMIT_*/DEDUCTIBLE_HIGHER. Check whether the gold
-delta is a 5% near-miss at difficulty ≥ 0.6 (`generate._limit_mult`).
-If the digits are 2–3px tall at 384, SFT cannot learn them.
+Must all hold. Skip 777 if val fails.
 
-**B. Forge: make the numbers readable, then keep a hard slice.**
-- Render limits/deductibles in a dedicated block with larger type.
-- At difficulty < 0.6, use *larger* multipliers so the delta survives
-  384px thumbs (the model has to see it before it can list it).
-- Keep 5% near-misses as the hard tail, not the whole train mass.
-- New seed, not {7, 11, 777}. Oversample LIMIT_* / DEDUCTIBLE_* in the
-  pool. Gold labels. `reject_contaminated` vs 7/11/777. leakprobe.
+1. No 777 in train. leakprobe 0 vs val and benchmark.
+2. Val n=80 recall ≥ 0.900. Val HIGH ≥ 0.880.
+3. 777 DED_HIGHER and DED_LOWER recall each ≥ 0.70.
+4. 777 DED_HIGHER **precision** ≥ 0.70.
+5. 777 recall ≥ 0.86, precision ≥ 0.90, parse 1.0, HIGH not below 0.88.
 
-**C. SFT continue from `/checkpoints/sft-restem/final`.** 384px, 1–2
-epochs, 4-bit L4, spawn/detach. Gate on val recall *and* val
-class-recall for the three weak classes before touching 777.
-
-**D. Optional ReST-EM, class-conditional.** Only if C gated. Sample G=8
-on prompts the current adapter misses (LIMIT_*/DEDUCTIBLE_*), keep
-best-or-gold, one epoch. Do not resample NAMED_INSURED.
-
-**E. GRPO last, and not on L4 G=8 from this stack.** Only after numeric
-listing exists on val. Needs a GPU that holds G≥8 without the R3 val
-drop. Outcome-oracle only; no PRM.
+Do not overwrite limithi or Hub until every row holds.
 
 ### Numeric loop result (2026-08-21) — published as sft-limithi
 
 sft-numeric missed LIMIT_HIGHER 0.35 (0.309). Seed-17 LIMIT_HIGHER mix
 n=2720 + one epoch → `/checkpoints/sft-limithi/final`. All gates held.
-Restem weights kept; eval default is limithi.
+Restem weights kept; eval default is limithi. Hub:
+https://huggingface.co/caiotheodoro/suture-8b
 
 | split | restem new | numeric | **limithi** | gate |
 |---|---:|---:|---:|---|
@@ -289,16 +276,14 @@ Restem weights kept; eval default is limithi.
 | 777 DEDUCTIBLE_HIGHER | 0.087 | 0.522 | **0.507** | ≥0.35 pass |
 | 777 parse / prec | 1.0 / 0.704 | 1.0 / 0.805 | **1.0 / 0.870** | pass |
 
-### Out of scope for the next loop
+### Out of scope for the DED loop
 
 - Training on 777.
-- Another undistinguished gold mix (seed 12 of the same generator
-  without numeric oversample / render change).
-- Native-640 SFT as the *first* lever (slower; reopen only if A shows
-  384px digits are unreadable even after the render change).
-- Luna teacher traces — useful if OpenAI credits return, not a blocker;
-  gold already beat Luna on types.
-- Hugging Face upload (separate issue; does not change the number).
+- Boosting `DEDUCTIBLE_HIGHER` alone (feeds the 40 swap FPs).
+- Another undistinguished gold mix.
+- Native-640 SFT as the first lever (issue #7; DED is ×2).
+- Luna teacher traces (issue #4).
+- GRPO on this L4 stack (issue #6).
 - Qwen 2.4T (need a VL host; do not OCR-then-DeepSeek).
 
 ---

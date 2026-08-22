@@ -160,7 +160,7 @@ def class_report(gold: str, pred: str) -> None:
 @click.option("--gold", required=True, help="Forge Task JSONL")
 @click.option("--pred", required=True, help="Eval JSONL with task_id + predicted")
 def numeric_slice_cmd(gold: str, pred: str) -> None:
-    """LIMIT_*/DEDUCTIBLE_HIGHER FN/FP by difficulty. Never trains."""
+    """LIMIT_*/DEDUCTIBLE_* FN/FP by difficulty and FP gold label. Never trains."""
     from .score import numeric_error_slice, predicted_from_eval_row
 
     gold_tasks = _load(gold)
@@ -171,10 +171,12 @@ def numeric_slice_cmd(gold: str, pred: str) -> None:
                 row = json.loads(line)
                 by_id[row["task_id"]] = predicted_from_eval_row(row)
     table = numeric_error_slice(gold_tasks, by_id)
-    click.echo(f"{'type':22} {'tp':>5} {'fn':>5} {'fp':>5}  fn_decile")
+    click.echo(f"{'type':22} {'tp':>5} {'fn':>5} {'fp':>5}  fn_decile  fp_gold")
     for name, row in table.items():
         dec = ",".join(f"{k}:{v}" for k, v in sorted(row["fn_decile"].items()))
-        click.echo(f"{name:22} {row['tp']:5d} {row['fn']:5d} {row['fp']:5d}  {dec}")
+        gold_fp = ",".join(f"{k}:{v}" for k, v in sorted(row["fp_gold"].items()))
+        click.echo(
+            f"{name:22} {row['tp']:5d} {row['fn']:5d} {row['fp']:5d}  {dec}  {gold_fp}")
 
 
 if __name__ == "__main__":
