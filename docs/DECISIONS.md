@@ -607,3 +607,6 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) G=8 on the 34 777 FNs; (b) G=8 on a new
   HIGHER pool (gold fallback, slower); (c) HIGHER-only mix with no
   `train_ded` replay; (d) equal 0.85 boost again.
+- Mix: `train_dedhi.jsonl` n=5120 (pool-23 1200 + train_ded replay).
+  leakprobe 0/80 and 0/1000. dry-build n=5120. Modal
+  `ap-jcKxWhOr4Z1gXRMdIiQUA2` `fc-01M0M60GTRYSM9EZP1YSG9PRSE`.
