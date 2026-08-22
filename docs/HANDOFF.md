@@ -1,8 +1,12 @@
 # Suture — Handoff (fresh-agent bootstrap)
 
+Public claims live in [`README.md`](../README.md) (the paper) and
+[`docs/MODEL_CARD.md`](MODEL_CARD.md) (Hub). This file is the operator
+log: jobs, gates, what not to do.
+
 **What this is:** a fine-tune of Qwen3-VL-8B-Instruct (Apache-2.0; 27B is
 opt-in) that diffs an underwriting binder vs the issued policy → structured
-discrepancy report (policy-issuance QC). Specs: `README.md` (atomic spec),
+discrepancy report (policy-issuance QC). Specs: `README.md`,
 `CONTRACTS.md` (fixed benchmark contracts), `docs/methodology.md` (shared
 recipe across specula, suture, plumb, habeas).
 

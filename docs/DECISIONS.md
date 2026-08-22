@@ -630,3 +630,18 @@ CONTRACTS.md are fixed; revise only with measured evidence.
 - Alternatives rejected: (a) keep limithi on Hub because HIGH is not
   1.00 — written #13 gates were the publish rule; (b) overwrite
   limithi/sft-ded weights; (c) start #12 in the same pass.
+
+## 2026-08-22 — Hub JSONL is public; gitignore stays
+- Decision: Upload gold splits and 777 predictions to Hugging Face
+  (`caiotheodoro/suture`, `caiotheodoro/suture-evals`). Keep `*.jsonl`
+  gitignored. Rewrite the README as the paper (viability + number, not
+  a disclaimer). No live GPU Space. No merged 16-bit 8B.
+- Rationale: Reproduction needs the contracted 777 gold and the
+  published preds without a Modal volume. The 2026-08-21 “do not upload
+  JSONL” line blocked leaking regenerable files into *git* and a
+  premature Hub dump before 0.95 rec/prec. Those files are now a
+  dataset, not a git object.
+- Evidence: seed-777 n=1000 leakprobe 0; Task JSONL has fields not
+  PNG bytes; images re-render from `render_doc`.
+- Alternatives rejected: (a) commit JSONL to git; (b) upload every
+  intermediate pool; (c) ZeroGPU Space for 8B VL.

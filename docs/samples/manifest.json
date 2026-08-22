@@ -1,0 +1,25 @@
+[
+  {
+    "key": "pass",
+    "task_id": "pol-777-689633416",
+    "verdict": "PASS",
+    "types": []
+  },
+  {
+    "key": "ded_higher",
+    "task_id": "pol-777-104590862",
+    "verdict": "FLAG",
+    "types": [
+      "COVERAGE_MISSING",
+      "DEDUCTIBLE_HIGHER"
+    ]
+  },
+  {
+    "key": "ai_missing",
+    "task_id": "pol-777-495462709",
+    "verdict": "FLAG",
+    "types": [
+      "AI_MISSING"
+    ]
+  }
+]

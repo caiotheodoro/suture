@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If you use Suture, cite this repository and the seed-777 numbers below.
+title: "Suture: vision-language policy-issuance QC with a verifier-as-oracle"
+authors:
+  - family-names: Theodoro
+    given-names: Caio
+    email: caio@adopt.ai
+date-released: "2026-08-22"
+license: Apache-2.0
+repository-code: https://github.com/caiotheodoro/suture
+url: https://huggingface.co/caiotheodoro/suture-8b
+keywords:
+  - policy-issuance
+  - document-qc
+  - vision-language
+  - qlora
+  - verifier-as-oracle
+abstract: >
+  An 8B Qwen3-VL QLoRA adapter that lists discrepancies between an
+  underwriting binder and the issued policy. On the held-out seed-777
+  benchmark (n=1000, train overlap 0) it scores 0.959 severity-weighted
+  recall, 0.969 HIGH recall, 0.956 precision, parse 1.0. Gold is produced
+  by suture_forge.verify, not an LLM judge.
