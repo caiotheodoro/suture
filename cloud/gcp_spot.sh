@@ -2,7 +2,7 @@
 # GCP spot L4 fallback. Data is gitignored — regenerate before train.
 set -euo pipefail
 
-PROJECT=${GCP_PROJECT:-your-gcp-project}
+PROJECT=${GCP_PROJECT:?set GCP_PROJECT}
 ZONE=${GCP_ZONE:-us-central1-a}
 MACHINE=${GCP_MACHINE:-g2-standard-12}
 NAME="suture-train-$(date +%m%d-%H%M)"
