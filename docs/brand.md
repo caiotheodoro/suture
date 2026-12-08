@@ -6,10 +6,13 @@ Two page edges held together by thread. The left edge is the binder, the right e
 
 | Role | Light ground `#ffffff` | Dark ground `#0d1117` |
 |---|---|---|
-| Ink (pages) | `#111111` | `#fffff5` |
-| Thread blue (stitches only) | `#0284c7` | `#0c96dc` |
+| Loud: mark pages, hero text lines and field labels | `#111111` | `#fffff5` |
+| Mass: hero pages | `#ecebe0` | `#212830` |
+| Mid: hero stitches that hold | `#b9b8ab` | `#4d5662` |
+| Muted: hero page titles | `#666660` | `#9a9a90` |
+| Thread blue: mark stitches, the broken stitch in the hero | `#0284c7` | `#0c96dc` |
 
-Flat fills only. The blue has to sit on the page as well as on the ground, so each value clears 3:1 against both: `#0284c7` is 4.10:1 on white and 4.61:1 on ink, `#0c96dc` is 5.78:1 on the dark ground and 3.26:1 on paper.
+Flat fills and round-capped strokes only. No background rectangle. In the mark the blue sits on the page as well as on the ground, so each value clears 3:1 against both: `#0284c7` is 4.10:1 on white and 4.61:1 on ink, `#0c96dc` is 5.78:1 on the dark ground and 3.26:1 on paper.
 
 ## Mark
 
@@ -24,17 +27,14 @@ In one colour, cut the stitches out of the pages and keep them filled across the
 
 ## Hero
 
-`docs/assets/hero-light.svg`, `hero-dark.svg`. Canvas `0 0 1200 400`. The same pages and stitches, drawn wider.
+`docs/assets/hero-light.svg`, `hero-dark.svg`. Canvas `0 0 880 306`. Both files share every path; only the tones differ, and the dark strokes are 10% thinner. An illustration, not a plot of a result.
 
-- Pages span x = 40 to 560 and x = 640 to 1160, full height. The seam is 80 wide.
-- Seven rows, 50 apart, from y = 50. Each row has a line of text cut out of each page (10 thick) and a stitch 16 thick that reaches 72 into each page.
-- Row four: the line on the right page is shorter and the stitch is sheared, as in the mark. A value changed.
-- Row six: the right page has no line and the stitch is a single half from the left. A field is missing.
-
-Two breaks because the generator injects at most two discrepancies per pair. The picture is an illustration, not a plot of a result.
+- Pages are mass rectangles 266 wide and 230 tall, at x = 146 and x = 468. The seam is 56 wide.
+- Each page has a title and four rows, 38 apart. Labels are Satoshi Medium at 26, outlined to paths. Text left edges: x = 174 on the binder, x = 526 on the policy.
+- Three rows are a loud line (4 thick), the same length on both pages, joined by a mid stitch (8 thick) that reaches 40 into each page.
+- Row three is legible: `deductible 500` on the binder, `deductible 1000` on the policy, the `DEDUCTIBLE_HIGHER` discrepancy of the `ded_higher` sample pair. Its stitch is sheared as in the mark, and it is the only blue in the picture.
 
 ## Regenerating
 
 No build step. The four SVGs are static files; edit the paths to change them. There is no results figure because the repo tracks no machine-readable result file, only the tables in `README.md` and `docs/BENCHMARK.md`.
-
-The two sample pages in the README are `docs/samples/ded_higher_*.png` cropped to their top 560 px (the rest of each page is blank).
+The two sample pages in the README are `docs/samples/ded_higher_*.png` cropped to their top 560 px (the rest of each page is blank). The generator renders black on white only, so each `-dark.png` twin is the same pixels on a `#212830` mat with 24 px padding.

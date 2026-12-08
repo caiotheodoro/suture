@@ -23,7 +23,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-    <img src="docs/assets/hero-light.svg" alt="Two pages face each other across a seam, joined by seven stitches. Five hold. One is sheared and one reaches from the left page only, where the two documents disagree." width="880">
+    <img src="docs/assets/hero-light.svg" alt="A binder page and a policy page side by side, joined across the gap by four stitches. Three hold. The fourth is broken, in blue, on the row where the binder reads deductible 500 and the policy reads deductible 1000." width="880">
   </picture>
 </p>
 
@@ -32,8 +32,14 @@ Two page images in. Structured JSON out (`PASS`/`FLAG` + a 13-class discrepancy 
 Every number here is measured on synthetic pages rendered by this repo's generator. Transfer to real carrier PDFs is unmeasured.
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sample-ded-higher-binder-dark.png">
   <img src="docs/assets/sample-ded-higher-binder.png" alt="Rendered binder page: five coverages, each with a limit and a deductible, then form numbers and one additional insured." width="40%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sample-ded-higher-policy-dark.png">
   <img src="docs/assets/sample-ded-higher-policy.png" alt="Rendered policy page for the same insured: four coverages, the crime deductible is higher, the rest matches." width="40%">
+  </picture>
 </p>
 
 One benchmark pair, `ded_higher` in [`docs/samples`](docs/samples/manifest.json). The verifier's gold is `FLAG` with two discrepancies: `COVERAGE_MISSING` (BPP is on the binder only) and `DEDUCTIBLE_HIGHER` (crime deductible 500 on the binder, 1000 on the policy). `umbrella` printed as `excess liability` is a decoy alias, not a discrepancy.
