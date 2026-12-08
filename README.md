@@ -1,15 +1,42 @@
-# Suture
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-dark.svg">
+    <img src="docs/assets/mark-light.svg" alt="" width="63" height="72" align="absmiddle">
+  </picture>
+  &nbsp;suture
+</h1>
+
+<div align="center">
 
 **An 8B vision-language model that lists what changed between an underwriting binder and the issued policy.**
 
+</div>
+
+<p align="center">
+  <a href="https://huggingface.co/caiotheodoro/suture-8b"><img src="https://img.shields.io/badge/model-suture--8b-666660?style=flat-square&amp;labelColor=111111" alt="model: suture-8b on Hugging Face"></a>
+  <a href="https://huggingface.co/datasets/caiotheodoro/suture"><img src="https://img.shields.io/badge/dataset-suture-666660?style=flat-square&amp;labelColor=111111" alt="dataset: suture on Hugging Face"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-666660?style=flat-square&amp;labelColor=111111" alt="license: Apache-2.0"></a>
+</p>
+
+<p align="center"><a href="#reproduction"><strong>Reproduction</strong></a> · <a href="#result">Result</a> · <a href="#limitations">Limitations</a> · <a href="#method">Method</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+    <img src="docs/assets/hero-light.svg" alt="Two pages face each other across a seam, joined by seven stitches. Five hold. One is sheared and one reaches from the left page only, where the two documents disagree." width="880">
+  </picture>
+</p>
+
 Two page images in. Structured JSON out (`PASS`/`FLAG` + a 13-class discrepancy list). The oracle is a program, not a judge model. On a held-out seed the adapter clears 0.95 recall and 0.95 precision.
 
-| | Hub |
-|---|---|
-| Model | [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b) |
-| Dataset | [`caiotheodoro/suture`](https://huggingface.co/datasets/caiotheodoro/suture) |
-| Predictions | [`caiotheodoro/suture-evals`](https://huggingface.co/datasets/caiotheodoro/suture-evals) |
-| Collection | [`suture`](https://huggingface.co/collections/caiotheodoro/suture) |
+Every number here is measured on synthetic pages rendered by this repo's generator. Transfer to real carrier PDFs is unmeasured.
+
+<p align="center">
+  <img src="docs/assets/sample-ded-higher-binder.png" alt="Rendered binder page: five coverages, each with a limit and a deductible, then form numbers and one additional insured." width="40%">
+  <img src="docs/assets/sample-ded-higher-policy.png" alt="Rendered policy page for the same insured: four coverages, the crime deductible is higher, the rest matches." width="40%">
+</p>
+
+One benchmark pair, `ded_higher` in [`docs/samples`](docs/samples/manifest.json). The verifier's gold is `FLAG` with two discrepancies: `COVERAGE_MISSING` (BPP is on the binder only) and `DEDUCTIBLE_HIGHER` (crime deductible 500 on the binder, 1000 on the policy). `umbrella` printed as `excess liability` is a decoy alias, not a discrepancy.
 
 Adapter: QLoRA on [`Qwen/Qwen3-VL-8B-Instruct`](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) (Apache-2.0). Checkpoint in this project: `/checkpoints/sft-dedhi/final`. Code, generator, and scorer live here. Training order: [`docs/TRAINING.md`](docs/TRAINING.md).
 
@@ -28,6 +55,58 @@ CONTRACTS asked for >0.95 recall, >0.95 precision, 1.00 HIGH. Rec and prec hold.
 
 Deductible direction, the previous hole, is closed: `DEDUCTIBLE_HIGHER` 0.957 / 0.846 (was 0.507 / 0.407), `DEDUCTIBLE_LOWER` 0.989.
 
+## Reproduction
+
+```sh
+git clone https://github.com/caiotheodoro/suture
+cd suture && make sync && make validate
+```
+
+| | Hub |
+|---|---|
+| Model | [`caiotheodoro/suture-8b`](https://huggingface.co/caiotheodoro/suture-8b) |
+| Dataset | [`caiotheodoro/suture`](https://huggingface.co/datasets/caiotheodoro/suture) |
+| Predictions | [`caiotheodoro/suture-evals`](https://huggingface.co/datasets/caiotheodoro/suture-evals) |
+| Collection | [`suture`](https://huggingface.co/collections/caiotheodoro/suture) |
+
+```python
+from peft import PeftModel
+from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+
+base = "Qwen/Qwen3-VL-8B-Instruct"
+model = Qwen3VLForConditionalGeneration.from_pretrained(base, device_map="auto")
+model = PeftModel.from_pretrained(model, "caiotheodoro/suture-8b")
+processor = AutoProcessor.from_pretrained(base)
+```
+
+Two images, binder then policy. Schema in `CONTRACTS.md`. This project’s eval path is `cloud/modal_eval.py` (4-bit, 384px). To score published predictions without a GPU:
+
+```sh
+cd forge && PYTHONPATH=src uv run python -m suture_forge.cli class-report \
+  --gold <benchmark.jsonl> --pred <sft-dedhi preds>
+```
+
+Operator log (jobs, gates, what not to do): [`docs/HANDOFF.md`](docs/HANDOFF.md). Decision trail: [`docs/DECISIONS.md`](docs/DECISIONS.md). Shared recipe: [`docs/methodology.md`](docs/methodology.md).
+
+<details>
+<summary>Repository layout</summary>
+
+```
+forge/    generator, oracle, leakprobe, class-report
+model/    dataset builder, QLoRA SFT, GRPO, ReST-EM, eval
+cloud/    Modal L4 train/eval
+docs/     contracts trail, benchmark tables, this paper’s numbers
+```
+
+</details>
+
+## Limitations
+
+- Pages are forge-rendered, not carrier scans. Transfer to real PDFs is unmeasured.
+- HIGH recall is 0.969, not 1.00.
+- 8B QLoRA at 384px. Native-640 and 27B were not needed for the 0.95 rec/prec bar and are not in this release.
+- Intended use is research and reproduction of this benchmark, and as a starting point for the next SFT loop. A human still signs off on a live issuance file.
+
 ## Why this task is solvable
 
 Policy issuance QC is a closed diff. The underwriter agreed to a finite set of terms (named insured, period, coverage parts, limits, deductibles, ISO/AAIS form numbers, additional insureds, premium). The carrier issued a declarations page and a forms schedule. Either those two documents match or they do not. There is no coverage opinion, no negotiation, no “is this 40% or 60% similar.”
@@ -38,13 +117,18 @@ That combination — finite ontology, exact ground truth, no dedicated model —
 
 ## Related work (nearby, wrong task)
 
+<details>
+<summary>Document extraction, claims NLP, general VL models, synthetic documents</summary>
+
 **Document extraction.** FUNSD, CORD, DocVQA, VRDU ask a model to read a field off a page. Useful, and a prerequisite for some production stacks. They do not ask whether two documents agree.
 
 **Claims and underwriting NLP.** Fraud, FNOL classification, appetite routing, coverage interpretation. Those problems are open-ended. An LLM judge is a reasonable last resort there. It is the wrong oracle here.
 
 **General VL.** Qwen3-VL, InternVL, Gemini, GPT-5 vision. They parse JSON and they can see a page. Zero-shot they do not know this taxonomy: the 8B base is 0.098 recall; Luna is 0.373. The gap is listing the right `type` on a held-out seed, not “can a frontier model read.”
 
-**Synthetic documents.** The page renderer is ACORD-style, not a scan of a real policy. That is a limitation (see below). It is also what makes the oracle exact: inject N discrepancies, verify they are the only N, refuse the task on mismatch.
+**Synthetic documents.** The page renderer is ACORD-style, not a scan of a real policy. That is a limitation (see [Limitations](#limitations)). It is also what makes the oracle exact: inject N discrepancies, verify they are the only N, refuse the task on mismatch.
+
+</details>
 
 ## Method
 
@@ -81,46 +165,6 @@ Class-conditional mixes were the working lever after distill/ReST-EM plateaued:
 
 Remaining HIGH misses on 777 are `AI_MISSING` (0.912) and `FORM_MISSING` (0.944). That is issue [#12](https://github.com/caiotheodoro/suture/issues/12).
 
-## Limitations
-
-- Pages are forge-rendered, not carrier scans. Transfer to real PDFs is unmeasured.
-- HIGH recall is 0.969, not 1.00.
-- 8B QLoRA at 384px. Native-640 and 27B were not needed for the 0.95 rec/prec bar and are not in this release.
-- Intended use is research and reproduction of this benchmark, and as a starting point for the next SFT loop. A human still signs off on a live issuance file.
-
-## Reproduction
-
-```sh
-git clone https://github.com/caiotheodoro/suture
-cd suture && make sync && make validate
-```
-
-```python
-from peft import PeftModel
-from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
-
-base = "Qwen/Qwen3-VL-8B-Instruct"
-model = Qwen3VLForConditionalGeneration.from_pretrained(base, device_map="auto")
-model = PeftModel.from_pretrained(model, "caiotheodoro/suture-8b")
-processor = AutoProcessor.from_pretrained(base)
-```
-
-Two images, binder then policy. Schema in `CONTRACTS.md`. This project’s eval path is `cloud/modal_eval.py` (4-bit, 384px). To score published predictions without a GPU:
-
-```sh
-cd forge && PYTHONPATH=src uv run python -m suture_forge.cli class-report \
-  --gold <benchmark.jsonl> --pred <sft-dedhi preds>
-```
-
-Operator log (jobs, gates, what not to do): [`docs/HANDOFF.md`](docs/HANDOFF.md). Decision trail: [`docs/DECISIONS.md`](docs/DECISIONS.md). Shared recipe: [`docs/methodology.md`](docs/methodology.md).
-
-```
-forge/    generator, oracle, leakprobe, class-report
-model/    dataset builder, QLoRA SFT, GRPO, ReST-EM, eval
-cloud/    Modal L4 train/eval
-docs/     contracts trail, benchmark tables, this paper’s numbers
-```
-
 ## Citation
 
 ```bibtex
@@ -132,5 +176,7 @@ docs/     contracts trail, benchmark tables, this paper’s numbers
   note   = {seed-777 n=1000: recall 0.959, HIGH 0.969, precision 0.956, parse 1.0}
 }
 ```
+
+## License
 
 License: Apache-2.0 (this repo and the adapter). Base model Apache-2.0.
